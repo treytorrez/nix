@@ -152,7 +152,7 @@ in
         if [[ "$TERM" != dumb ]]; then
           zsh-defer -12 source ${starshipInit}
         fi
-        toilet --font smbraille --termwidth --gay $(fortune -n 50 -s)
+        toilet --font smbraille --termwidth $(fortune -n 50 -s)
       '')
     ];
   };
