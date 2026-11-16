@@ -78,84 +78,157 @@ let
 
   # Device with no GNOME stuff.
   nmcli = "${pkgs.networkmanager}/bin/nmcli";
+  unboundCtl = "${pkgs.unbound}/bin/unbound-control";
+  ip = "${pkgs.iproute2}/bin/ip";
 
   # Runs before focus-block-web so DNS is already pointed at unbound
   # before the blocklist is applied.
+  #
+  # Unlike the old version, unbound is configured as a FORWARDER to the
+  # network's own DHCP resolvers (captured before we overwrite the profile).
+  # A recursive resolver cannot reach the root/TLD servers on most guest,
+  # hotel, and campus networks, which is what caused the SERVFAILs.
   focusDnsScript = pkgs.writeShellScript "focus-dns-engage" ''
     set -e
-    # Pick the first active, non-loopback, non-tunnel connection.
-    conn="$(
-      ${nmcli} -t --fields NAME,DEVICE conn show --active \
-        | grep -Ev ':|:(lo|tailscale[0-9]*|docker[0-9]*|veth.*)$' \
-        | head -n1 | cut -d: -f1
-    )"
-    [ -n "$conn" ] || exit 0
-    ${nmcli} connection modify "$conn" ipv4.dns 127.0.0.1 ipv4.ignore-auto-dns yes 2>/dev/null || true
-    ${nmcli} -nP connection up "$conn" 2>/dev/null || true
-  '';
 
-  dnsDisengageScript = pkgs.writeShellScript "focus-dns-disengage" ''
-    set -e
-    # Restore DNS to whoever the network gives us (DHCP auto).
-    ${nmcli} -t --fields NAME,DEVICE connection show --active |
-      while IFS=: read -r name dev _; do
-        echo "$dev" | grep -qE '^(lo|tail|docker|veth)' && continue
-        [ -n "$name" ] || continue
-        ${nmcli} connection modify "$name" ipv4.dns "" ipv4.ignore-auto-dns no 2>/dev/null || true
-        ${nmcli} -nP connection up "$name" 2>/dev/null || true
+    state_dir="/run/focus-mode"
+    state_file="$state_dir/dns-state"
+    ${pkgs.coreutils}/bin/install -d -m 0700 "$state_dir"
+
+    # Device carrying the default route, plus every active physical device
+    # (loopback, tunnels, and container interfaces excluded). Forwarding to
+    # all of them means DNS still works if the default path changes.
+    default_dev="$(${ip} -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' || true)"
+    devices="$(${nmcli} -t -f DEVICE connection show --active 2>/dev/null | grep -Ev '^(lo|tailscale[0-9]*|docker[0-9]*|veth.*)$' || true)"
+
+    upstreams=""
+    for dev in $default_dev $devices; do
+      [ -n "$dev" ] || continue
+      # Prefer the DHCP-provided resolvers: the live DNS may already have
+      # been redirected to 127.0.0.1 if this unit is restarted mid-session.
+      dns4="$(${nmcli} -g DHCP4.OPTION device show "$dev" 2>/dev/null | tr '|' '\n' | sed -n 's/^ *domain_name_servers = //p' || true)"
+      if [ -z "$dns4" ]; then
+        # Static connections have no DHCP option; fall back to the live DNS.
+        dns4="$(${nmcli} -g IP4.DNS device show "$dev" 2>/dev/null | tr '\n' ' ' || true)"
+      fi
+      for a in $dns4; do
+        # Plain IPv4 addresses only; never forward back to unbound itself.
+        case "$a" in
+          127.*|0.*|""|*[!0-9.]*) continue ;;
+        esac
+        upstreams="$upstreams $a"
       done
+    done
+    # Dedupe while preserving order: the default route's resolver must stay
+    # first, otherwise an unreachable resolver delays every lookup.
+    dedup=""
+    for a in $upstreams; do
+      case " $dedup " in
+        *" $a "*) continue ;;
+      esac
+      dedup="$dedup $a"
+    done
+    upstreams="$(printf '%s' "$dedup" | sed 's/^ *//;s/ *$//')"
+
+    if [ -z "$upstreams" ]; then
+      echo "focus-dns: no upstream DNS found; leaving DNS unchanged" >&2
+      exit 0
+    fi
+
+    # Forward to the network's resolvers. +i also adds a domain-insecure
+    # exception: guest/hotel resolvers often strip or rewrite DNSSEC, and a
+    # validation failure would turn every lookup into SERVFAIL.
+    ${unboundCtl} forward_remove +i . >/dev/null 2>&1 || true
+    if ! ${unboundCtl} forward_add +i . $upstreams >/dev/null; then
+      echo "focus-dns: could not configure unbound forwarding; leaving DNS unchanged" >&2
+      exit 1
+    fi
+
+    for dev in $devices; do
+      [ -n "$dev" ] || continue
+      conn="$(${nmcli} -g GENERAL.CONNECTION device show "$dev" 2>/dev/null || true)"
+      [ -n "$conn" ] || continue
+
+      # Save the profile's exact original DNS once per session, so turning
+      # focus off restores static DNS too (not just "auto").
+      if [ -f "$state_file" ] && grep -Fq -- "$(printf '%s\t' "$conn")" "$state_file"; then
+        :
+      else
+        saved_dns="$(${nmcli} -g ipv4.dns connection show "$conn" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true)"
+        saved_ign="$(${nmcli} -g ipv4.ignore-auto-dns connection show "$conn" 2>/dev/null || true)"
+        # A previous session may have crashed before restoring. Never save
+        # the sentinel as the "original" value; treat it as plain auto-DNS.
+        if [ "$saved_dns" = "127.0.0.1" ] && [ "$saved_ign" = "yes" ]; then
+          saved_dns=""
+          saved_ign="no"
+        fi
+        printf '%s\t%s\t%s\n' "$conn" "$saved_dns" "$saved_ign" >> "$state_file"
+      fi
+
+      ${nmcli} connection modify "$conn" ipv4.dns 127.0.0.1 ipv4.ignore-auto-dns yes 2>/dev/null || true
+      # reapply keeps the DHCP lease (and any captive-portal login) intact.
+      ${nmcli} device reapply "$dev" >/dev/null 2>&1 || true
+      if ! ${nmcli} -g IP4.DNS device show "$dev" 2>/dev/null | grep -qx '127.0.0.1'; then
+        ${nmcli} -nP connection up "$conn" >/dev/null 2>&1 || true
+      fi
+    done
   '';
 
-  # ---------------------------------------------------------------------------
-  # SELF-HEALING CLEANUP ("safety net")
-  #
-  # WHY THIS EXISTS (the edge case):
-  #   `nmcli connection modify` edits the SAVED connection profile on disk
-  #   (under /etc/NetworkManager/system-connections/), not just the live
-  #   interface. So when focus turns ON, it permanently stores "use
-  #   127.0.0.1" in that profile. The disengage script above restores it to
-  #   auto-DNS — but it only looks at the connections that happen to be
-  #   ACTIVE *right now* when focus turns OFF.
-  #
-  #   If the network changed mid-session (unplug ethernet, join new wifi,
-  #   suspend/resume, DHCP still negotiating), that "right now" snapshot can
-  #   miss the exact connection whose profile was redirected. Result: a saved
-  #   profile gets left pointing at 127.0.0.1 forever, and the next time you
-  #   connect to it you silently get unbound-only DNS again — the exact bug
-  #   we're fixing.
-  #
-  # FIX:
-  #   This cleanup ignores the idea of "current active connection" entirely.
-  #   It scans EVERY saved NM profile, and any profile whose stored DNS is
-  #   exactly "127.0.0.1" (our sentinel for "focus redirected this") with
-  #   ignore-auto-dns=yes gets reset back to auto-DHCP. It is idempotent and
-  #   safe to run anytime: it only touches profiles that match the sentinel,
-  #   so a profile whose DNS you have *deliberately* customized (e.g. to
-  #   1.1.1.1) is left alone.
-  #
-  # We wire this as EXECSTOPPOST, which systemd runs even if the main
-  # ExecStop already ran or the service was stopped abruptly — so no matter
-  # how focus ends, saved profiles are garbage-collected.
-  # ---------------------------------------------------------------------------
+  # Restores the exact DNS values saved by the engage script, then sweeps up
+  # any profile still carrying the 127.0.0.1 sentinel (the fallback for a
+  # power cut or a state file that was lost). Used as ExecStop, ExecStopPost,
+  # and as a boot-time cleanup, so it must be idempotent.
   dnsCleanupScript = pkgs.writeShellScript "focus-dns-cleanup" ''
     set -e
-    # Example BEFORE (a profile left broken by a mid-session network change):
-    #   $ nmcli -t -f ipv4.dns,ipv4.ignore-auto-dns connection show "Wired connection 2"
-    #   ipv4.dns:127.0.0.1               # <-- sentinel, focus left this behind
-    #   ipv4.ignore-auto-dns:yes
-    #
-    # Scan all SAVED profiles (active or not), not just active ones.
-    ${nmcli} -t --fields NAME connection show |
+
+    state_dir="/run/focus-mode"
+    state_file="$state_dir/dns-state"
+    ${pkgs.coreutils}/bin/install -d -m 0700 "$state_dir"
+
+    # Stop forwarding through a previous network's resolvers. The explicit
+    # insecure_remove also cleans up the domain-insecure added with +i.
+    ${unboundCtl} forward_remove +i . >/dev/null 2>&1 || true
+    ${unboundCtl} insecure_remove . >/dev/null 2>&1 || true
+
+    reapply_conn() {
+      conn="$1"
+      for dev in $(${nmcli} -t -f DEVICE connection show --active 2>/dev/null); do
+        active_conn="$(${nmcli} -g GENERAL.CONNECTION device show "$dev" 2>/dev/null || true)"
+        [ "$active_conn" = "$conn" ] || continue
+        ${nmcli} device reapply "$dev" >/dev/null 2>&1 && return 0
+        ${nmcli} -nP connection up "$conn" >/dev/null 2>&1 || true
+        return 0
+      done
+      return 0
+    }
+
+    # Preferred path: restore exactly what was saved when focus turned on.
+    restored=""
+    if [ -f "$state_file" ]; then
+      while IFS=$'\t' read -r conn saved_dns saved_ign; do
+        [ -n "$conn" ] || continue
+        ${nmcli} connection modify "$conn" ipv4.dns "$saved_dns" ipv4.ignore-auto-dns "''${saved_ign:-no}" 2>/dev/null || true
+        reapply_conn "$conn"
+        restored="$restored$conn"$'\n'
+      done < "$state_file"
+      rm -f "$state_file"
+    fi
+
+    # Fallback: state was lost (power cut, /run wiped). Only reset profiles
+    # that match our own sentinel, so a deliberate static DNS is untouched.
+    # Profiles restored above are skipped: one of them may legitimately have
+    # been configured as 127.0.0.1 before focus was enabled.
+    ${nmcli} -t -f NAME connection show 2>/dev/null |
       while IFS= read -r name; do
         [ -n "$name" ] || continue
-        dns="$(${nmcli} -t --fields ipv4.dns connection show "$name" 2>/dev/null)"
-        ign="$(${nmcli} -t --fields ipv4.ignore-auto-dns connection show "$name" 2>/dev/null)"
-        # Only reset profiles that match our own sentinel. This protects
-        # profiles where the user manually set a specific DNS.
+        if printf '%s' "$restored" | grep -Fxq -- "$name"; then
+          continue
+        fi
+        dns="$(${nmcli} -g ipv4.dns connection show "$name" 2>/dev/null || true)"
+        ign="$(${nmcli} -g ipv4.ignore-auto-dns connection show "$name" 2>/dev/null || true)"
         if [ "$dns" = "127.0.0.1" ] && [ "$ign" = "yes" ]; then
           ${nmcli} connection modify "$name" ipv4.dns "" ipv4.ignore-auto-dns no 2>/dev/null || true
-          # If it happens to be active right now, re-apply so DNS is immediate.
-          ${nmcli} -nP connection up "$name" 2>/dev/null || true
+          reapply_conn "$name"
         fi
       done
   '';
@@ -189,23 +262,24 @@ in {
     # App wrappers + CLI + desktop file
     environment.systemPackages = wrappers ++ [ focusCli focusDesktop pkgs.libnotify ];
 
-    # -------- DNS fix starts here --------
-    # Root cause of the captive-portal bug: the ORIGINAL module set
-    #   networking.nameservers = [ "127.0.0.1" ];
-    # UNCONDITIONALLY. That stamps the whole system's DNS at unbound at
-    # build/reboot time, _always_ — whether focus mode is active or not.
-    # unbound ignores the DNS servers the active network hands out (e.g. a
-    # captive portal's own resolver like 10.120.10.4), so on any
-    # hotspot/library/portal network DNS breaks even when focus is OFF.
+    # -------- DNS design --------
+    # Normal DNS belongs to NetworkManager: each network's DHCP resolvers are
+    # used exactly as handed out, so captive portals and guest WiFi work even
+    # when focus mode is OFF.
     #
-    # Fix: do NOT rewrite the system DNS plumbing globally. Keep ordinary DNS
-    # on NetworkManager (which uses each network's DHCP/DHCPv6-provided DNS),
-    # and only re-point the active connection's DNS at unbound for the
-    # duration of a focus session. Toggling focus on/off re-applies the
-    # connection so `focus` (previously `toggle`) handles both.
-
+    # During a focus session, focus-dns turns unbound into a FORWARDER to
+    # those same DHCP resolvers (captured before the profile is changed), then
+    # points the active connection(s) at 127.0.0.1. That keeps resolution
+    # working on networks that block direct recursion, while local_zone
+    # entries provide the actual blocking.
+    #
+    # resolveLocalQueries MUST stay false. nixpkgs defaults it to true, which
+    # sets networking.resolvconf.useLocalResolver and prepends 127.0.0.1/::1
+    # to the system nameservers — the same global override the old
+    # `networking.nameservers = [ "127.0.0.1" ]` line caused, just indirectly.
     services.unbound = {
       enable = true;
+      resolveLocalQueries = false;
       settings.remote-control.control-enable = true;
     };
 
@@ -215,7 +289,8 @@ in {
         if (action.id === "org.freedesktop.systemd1.manage-units" &&
             (action.lookup("unit") === "focus-mode.target" ||
              action.lookup("unit") === "focus-block-web.service" ||
-             action.lookup("unit") === "focus-dns.service") &&
+             action.lookup("unit") === "focus-dns.service" ||
+             action.lookup("unit") === "unbound.service") &&
             subject.isInGroup("wheel")) {
           return polkit.Result.YES;
         }
@@ -226,29 +301,43 @@ in {
     systemd.targets.focus-mode = { description = "Focus Mode"; };
 
     # Re-point the active connection's DNS towards unbound while focus is on,
-    # restoring network-provided (auto-DHCP) DNS when it is turned off.
+    # restoring the exact previous values when it is turned off.
     #
-    #   ExecStart    -> the active connection's profile is redirected to
-    #                  127.0.0.1 (engage). Only runs when focus turns ON.
-    #   ExecStop     -> the disengage script reverts whichever connection is
-    #                  ACTIVE right now back to auto-DNS. Runs when focus OFF.
-    #   ExecStopPost -> ALWAYS runs after the unit stops (even if ExecStop
-    #                  failed or was skipped). Runs the SELF-HEALING cleanup
-    #                  that scans every saved profile and resets any that were
-    #                  left pointing at the 127.0.0.1 sentinel. This closes
-    #                  the window where a mid-session network change could
-    #                  leave a saved profile stuck on unbound-only DNS.
+    #   ExecStart    -> capture the network's DHCP resolvers, configure
+    #                  unbound forwarding, save each profile's original DNS,
+    #                  then point the profile at 127.0.0.1.
+    #   ExecStop     -> restore the saved values and remove unbound's
+    #                  forward zone.
+    #   ExecStopPost -> runs even if ExecStop failed or was skipped. The
+    #                  cleanup is idempotent and also sweeps any profile left
+    #                  on the 127.0.0.1 sentinel, closing the mid-session
+    #                  network-change hole.
     systemd.services.focus-dns = {
       description = "Focus mode: route DNS via unbound only while active";
+      after     = [ "unbound.service" ];
+      requires  = [ "unbound.service" ];
       before    = [ "focus-block-web.service" ];
       partOf    = [ "focus-mode.target" ];
       wantedBy  = [ "focus-mode.target" ];
       serviceConfig = {
         Type            = "oneshot";
         RemainAfterExit = true;
-        ExecStart   = focusDnsScript;
-        ExecStop    = dnsDisengageScript;
-        ExecStopPost = dnsCleanupScript;
+        ExecStart     = focusDnsScript;
+        ExecStop      = dnsCleanupScript;
+        ExecStopPost  = dnsCleanupScript;
+      };
+    };
+
+    # A power cut or hard reboot while focus is on leaves the SAVED profiles
+    # pointing at 127.0.0.1 (and /run, where the exact original values were
+    # stored, is wiped). Sweep those profiles once NetworkManager is up.
+    systemd.services.focus-dns-cleanup = {
+      description = "Focus mode: reset DNS profiles left behind by a session";
+      after      = [ "NetworkManager.service" "unbound.service" ];
+      wantedBy   = [ "multi-user.target" ];
+      serviceConfig = {
+        Type      = "oneshot";
+        ExecStart = dnsCleanupScript;
       };
     };
 
@@ -268,9 +357,9 @@ in {
       };
     };
 
-    # NOTE: do NOT add `networking.nameservers = ["127.0.0.1"]` here anymore.
-    # That is what caused the DNS to break on captive portals even when focus
-    # was off. Normal networking thus uses each network's own DNS, and unbound
-    # only takes over while focus is active.
+    # NOTE: do NOT add `networking.nameservers = ["127.0.0.1"]` here, and do
+    # not re-enable `services.unbound.resolveLocalQueries`. Either one makes
+    # unbound the system resolver again and breaks DNS on captive portals
+    # even when focus is off.
   };
 }
