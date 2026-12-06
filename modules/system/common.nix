@@ -84,6 +84,7 @@
   pinta
   mupdf
   cmus
+  imgbrd-grabber
 
   # BROWSERS
   #firefoxpwa
