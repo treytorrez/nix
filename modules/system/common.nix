@@ -85,7 +85,11 @@
   mupdf
   cmus
   imgbrd-grabber
-  r2modman
+  # Electron 45 dropped the Buffer global from sandboxed preload scripts, but
+  # r2modman's preload uses Buffer.from() when caching downloads, which makes
+  # every download fail with "Buffer is not defined". Upstream pins Electron 38;
+  # 44 still provides Buffer in sandboxed preloads.
+  (r2modman.override { electron = electron_44; })
 
 
   # BROWSERS
