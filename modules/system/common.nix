@@ -85,6 +85,8 @@
   mupdf
   cmus
   imgbrd-grabber
+  r2modman
+
 
   # BROWSERS
   #firefoxpwa
