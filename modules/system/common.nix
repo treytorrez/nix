@@ -84,7 +84,6 @@
   pinta
   mupdf
   cmus
-  imgbrd-grabber
   # Electron 45 dropped the Buffer global from sandboxed preload scripts, but
   # r2modman's preload uses Buffer.from() when caching downloads, which makes
   # every download fail with "Buffer is not defined". Upstream pins Electron 38;
