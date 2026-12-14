@@ -80,8 +80,10 @@ in
     ../../profiles/system/server.nix
 
     # --- System modules -------------------------------------------------------
+    ../../modules/system/actual.nix
     ../../modules/system/ld.nix
     ../../modules/system/llama-server.nix
+    ../../modules/system/nginx.nix
     ../../modules/system/searxng.nix
   ];
 

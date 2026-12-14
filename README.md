@@ -31,7 +31,7 @@ zsh tests/tmux-grouping.zsh
 |---|---|---|
 | `laptop` | AMD (RX 6800S + 680M) | Daily driver, `llama-server` (ROCm pinned to dGPU), Goodix fingerprint, Podman |
 | `desktop` | 27" late-2013 iMac | Broadcom `wl` WiFi, kernel pinned to `linux_7_2` |
-| `server` | Dell Precision 7720 (NVIDIA legacy 580) | `llama-server`, SearXNG, CUDA cache |
+| `server` | Dell Precision 7720 (NVIDIA legacy 580) | `llama-server`, SearXNG, Actual, nginx (`*.home.trey.computer`), CUDA cache |
 
 ## Layout
 
@@ -46,7 +46,7 @@ zsh tests/tmux-grouping.zsh
   - `cli.nix` — zsh/starship/git/tmux/direnv + `nr` (safe on headless hosts)
   - `dev.nix` — Nixvim, `llm`, `pi-coding-agent` + LSPs/formatters
   - `desktop.nix` — Hyprland, Noctalia, Mako, Foot, Mew, LibreWolf, Nixcord, Emacs, Zed, Voxtype, fonts
-- `modules/system/` — NixOS modules (boot, desktop, `llama-server.nix` for local GGUF router in `/var/lib/models`, `stylix.nix`, etc.)
+- `modules/system/` — NixOS modules (boot, desktop, `llama-server.nix` for local GGUF router in `/var/lib/models`, `actual.nix` for the Actual Budget server, `nginx.nix` for the reverse proxy + `*.home.trey.computer` ACME cert, `stylix.nix`, etc.)
 - `modules/home/` — individual Home Manager modules (Hyprland, Noctalia, Mako, Foot, Zsh, Tmux, Nixvim, Emacs, Zed, LibreWolf, `pi-coding-agent`, `llm`)
 - `archive/` — old/retired modules kept for reference
 - `packages/` — custom derivations
