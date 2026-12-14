@@ -1,65 +1,136 @@
+# =============================================================================
+# server — headless Dell Precision 7720 (NVIDIA legacy 580) + local services
+# =============================================================================
 {
   pkgs,
   lib,
   config,
   ...
 }:
+let
+  # Quadro P4000 is Pascal (sm_61). Stock llama-cpp-cuda uses CUDA 13 which
+  # dropped Pascal; pin CUDA 12.9 and build sm_61 only (see ideas/local-models.md).
+  llama-cpp-pascal =
+    (pkgs.llama-cpp.override {
+      cudaSupport = true;
+      cudaPackages = pkgs.cudaPackages_12_9;
+    }).overrideAttrs (old: {
+      cmakeFlags = (old.cmakeFlags or [ ]) ++ [
+        "-DGGML_CUDA_ARCHITECTURES=61"
+        "-DCMAKE_CUDA_ARCHITECTURES=61"
+      ];
+    });
+
+  # Curated VRAM-safe presets for the Quadro P4000 (8 GB VRAM, 64 GB RAM).
+  # Only these presets are exposed to clients; raw GGUFs in /var/lib/models are
+  # hidden so 35B models cannot load without --n-cpu-moe and OOM.
+  serverModelPresets = pkgs.writeText "llama-server-models.ini" ''
+    version = 1
+
+    [*]
+    ngl = 99
+    ctk = q8_0
+    ctv = q8_0
+
+    [Ornith-1.5-35B-32k]
+    model = /var/lib/models/Ornith-1.5-35B-A3B-Q4_K_M.gguf
+    c = 32768
+    ncmoe = 31
+
+    [Ornith-1.5-35B-128k]
+    model = /var/lib/models/Ornith-1.5-35B-A3B-Q4_K_M.gguf
+    c = 131072
+    ncmoe = 34
+
+    [Ornith-1.5-35B-256k]
+    model = /var/lib/models/Ornith-1.5-35B-A3B-Q4_K_M.gguf
+    c = 262144
+    ncmoe = 38
+
+    [Qwen3.6-35B-32k]
+    model = /var/lib/models/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf
+    c = 32768
+    ncmoe = 32
+
+    [Qwen3.6-35B-128k]
+    model = /var/lib/models/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf
+    c = 131072
+    ncmoe = 35
+
+    [Qwen3.6-35B-256k]
+    model = /var/lib/models/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf
+    c = 262144
+    ncmoe = 38
+
+    [Ornith-1.5-9B-64k]
+    model = /var/lib/models/Ornith-1.5-9B-Q4_K_M.gguf
+    c = 65536
+
+    [Ornith-1.5-9B-128k]
+    model = /var/lib/models/Ornith-1.5-9B-Q4_K_M.gguf
+    c = 131072
+  '';
+in
 {
-  imports = [ # TODO: slim this way down for a headless server, err on the side of leaving things
+  imports = [
     ./hardware-configuration.nix
-    ../../modules/system/boot.nix
-    ../../modules/system/locale.nix
-    ../../modules/system/networking.nix
-    ../../modules/system/desktop.nix            # mostly not needed for headless server, could be useful if I ever need a virtual machine? best to not worry about that far ahead for now
-    ../../modules/system/audio.nix
-    ../../modules/system/programs.nix           # definitely needs to be parsed down eventually but these don't usually start any services or do anything but take up a little space
-    ../../modules/system/packages.nix           # there was a reason i did this... maybe in a previous convo with llms
-    ../../modules/system/users.nix              # shouldn't need to be deleted
-    ../../modules/system/fonts.nix              # is this even useful if I use stylix? (/etc/nixos/modules/system/stylix.nix & /etc/nixos/modules/home/stylix.nix)
-    ../../modules/system/focus-blacklist.nix    # can't think of any reason this stays
-    ../../modules/system/focus-mode.nix         # can't think of any reason this stays
-    ../../modules/system/ld.nix                 # prob keep? may not need  (ideally i wouldn't)
-    ../../modules/system/tailscale.nix          # KEEP FOR NOW, will likely break so much stuff if removed. eventually migrate to headscale
-    ../../modules/system/llama-server.nix       # keep! will have to fine tune for a standalone server eventually
-    ../../modules/system/searxng.nix            # keep! not fully set up yet
-    ../../modules/system/secrets.nix            # very much keep, needs more work for better integration
-    ../../modules/system/stylix.nix             # does a server *really* need this? alternatively, would it hurt to keep? maybe builds are slower...
+
+    # --- System profiles ------------------------------------------------------
+    ../../profiles/system/base.nix
+    ../../profiles/system/server.nix
+
+    # --- System modules -------------------------------------------------------
+    ../../modules/system/ld.nix
+    ../../modules/system/llama-server.nix
+    ../../modules/system/searxng.nix
   ];
 
   networking.hostName = "server";
-
   nixpkgs.config.allowUnfree = true;
 
-  home-manager.users.treyt = import ../../modules/home;
-  home-manager.backupFileExtension = ".bak";
+  # Truly headless: no GUI home modules.
+  home-manager.users.treyt = {
+    imports = [
+      ../../profiles/home/cli.nix
+    ];
+  };
 
+  # --- NVIDIA legacy 580 --------------------------------------------------------
   hardware.graphics.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
-
   hardware.nvidia = {
     open = false;
     modesetting.enable = true;
-    package = config.boot.kernelPackages.nvidiaPackages.legacy_580; # is this correct for the P6000 (i think) that's in there? should be
+    package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
   };
 
+  # --- CUDA cache ----------------------------------------------------------------
   nix.settings = {
     substituters = [ "https://cache.nixos-cuda.org" ];
     trusted-public-keys = [ "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=" ];
   };
+
   users.users.treyt.extraGroups = [
     "video"
     "render"
     "docker"
   ];
 
-  # Shared secrets (password, tailscale, openrouter, wifi) come from
-  # modules/system/secrets.nix; this host adds its own services' secrets.
-  sops.secrets."searxng-secret".sopsFile = ../../secrets/searxng.yaml;
+  # --- Local LLM ---------------------------------------------------------------
+  custom.llamaServer = {
+    enable = true;
+    mode = "system";
+    package = llama-cpp-pascal;
+    modelsPreset = serverModelPresets;
+    # Omit -c/-ngl here: router precedence is CLI > preset > [*].
+    extraArgs = [ "--models-max" "1" "--sleep-idle-seconds" "300" ];
+  };
 
   nix.gc = {
     automatic = true;
     dates = "weekly";
     options = "--delete-older-than +10";
   };
+
   system.stateVersion = "26.05";
 }

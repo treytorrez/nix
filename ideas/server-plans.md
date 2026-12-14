@@ -64,7 +64,7 @@ Allows for secure interconnection
 - Shared editing not a big concern
 
 - Syncthing
-    - some files shuold be syncronized among all hosts (laptop, desktop, maybe android?)
+    - some files should be synchronized among all hosts (laptop, desktop, maybe android?)
     - includes 
 
 ## Calendar

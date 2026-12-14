@@ -1,11 +1,16 @@
-# TODO: (maybe) this is really hard to read, possibly more readable?
 {
   config,
   lib,
   pkgs,
   ...
 }:
+# -----------------------------------------------------------------------------
+# zsh: fast startup via pregenerated hooks + deferred plugin loading, vi-mode
+# bindings, and auto-attach to a shared tmux session.
+# -----------------------------------------------------------------------------
 let
+  # --- Prebuilt hooks: render full init at build time (validated in zsh -n) so
+  # --- the shell config stays tiny and startup avoids running the generators.
   starshipInit = pkgs.runCommand "starship-init.zsh" { } ''
     ${pkgs.starship}/bin/starship init zsh --print-full-init > "$out"
     ${pkgs.zsh}/bin/zsh -n "$out"
@@ -16,6 +21,8 @@ let
   '';
 in
 {
+  # --- Prebuilt hooks: disable the modules' own runtime integration; we source
+  # --- the generated init ourselves (above) to control ordering.
   programs.starship.enableZshIntegration = lib.mkForce false;
   programs.direnv.enableZshIntegration = lib.mkForce false;
 
@@ -23,8 +30,8 @@ in
     enable = true;
     enableCompletion = true;
 
-    # Dump name re-keys when the home package set changes; otherwise rescanned
-    # at most every 24h. Deferred so the first prompt paints before compinit.
+    # --- Completion: compinit re-keyed per home update, regenerated at most
+    # --- every 24h, and deferred so the first prompt paints before it runs.
     completionInit = ''
       : ''${ZSH_COMPDUMP:="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/compdump-${builtins.unsafeDiscardStringContext (builtins.baseNameOf config.home.path)}-$ZSH_VERSION"}
       autoload -Uz compinit calendar calendar_add
@@ -43,44 +50,51 @@ in
       zsh-defer -a _init_completion
     '';
 
-    shellAliases = { # TODO: need an alias for `man -k . | fzf | sed 's/\(^.*\) ([0-9].*/\1/' | xargs -r man` for searching man pages. maybe a more clever way to do this
+    # --- Aliases ---
+    shellAliases = {
       ls = "ls -FGAh --color=tty";
       ll = "ls --color=tty -l";
       psgrep = "ps aux | rg";
-      nvimprovements = "nvim /home/$USER/Documents/personal/improvements.md";
+      nvimprovements = "nvim $HOME/Documents/personal/improvements.md";
       recomp = ''rm -f -- "$ZSH_COMPDUMP" "$ZSH_COMPDUMP.zwc" && _init_completion'';
       xo = "xdg-open";
       gs = "git status";
       ga = "git add";
     };
 
+    # --- Session vars ---
     sessionVariables = {
       MANPAGER = "bat -l man --strip-ansi always --style='-numbers'";
-      EDITOR = "nvim -u NONE";
+      EDITOR = "nvim";
     };
 
-    initContent = lib.mkMerge [ # TODO: this tmux autostart thing is very nice but makes it difficult when ssh-ing into a computer and you get nested tmux.need to prototype and test better ways. maybe a dedicated tmux user session and a dedicated tmux ssh session? very possibly overcomplicating it. need to establish how i want this to act and go from there
+    # --- Startup / Functions / Deferred plugins & prompt (ordered by mkOrder) ---
+    initContent = lib.mkMerge [
       (lib.mkOrder 500 ''
-        if [[ -o interactive && -z "$TMUX" && -t 0 && -t 1 && "$TERM" != dumb ]]; then
-          # Shared window list, independent viewports: every terminal gets its
-          # own session grouped with the detached "main" anchor (active window
-          # is per-session, so terminals don't mirror each other). The anchor
-          # costs one idle window but is never attached to directly, so tmux's
-          # unconditional client-detached hook can reap per-terminal sessions
-          # and windows survive all terminals closing.
-          # ponytail: manually `tmux attach -t main` + detach reaps the anchor;
-          # if-shell guards can't run tmux commands from hooks.
+        # --- Startup: auto-attach this terminal to the shared tmux session.
+        # Grouped per-TTY main-XXX sessions share "main"'s window list while
+        # keeping independent viewports (active window is per-session), so
+        # terminals don't mirror each other and windows outlive them.
+        if [[ -o interactive && -z "$TMUX" && -z "$SSH_CONNECTION" && -z "$NO_TMUX" && -t 0 && -t 1 && "$TERM" != dumb ]]; then
+          # Deliberately NOT exec: `Prefix + d` must detach back to this plain
+          # zsh prompt in the same Foot window, not close it.
+          # SSH_CONNECTION skips auto-attach so SSH sessions don't nest tmux;
+          # use local tmux tabs to reach SSH hosts instead.
+          # NO_TMUX is set by the SUPER+SHIFT+RETURN Foot shortcut, which opens
+          # a plain Foot shell with no tmux.
           ${pkgs.tmux}/bin/tmux has-session -t '=main' 2>/dev/null ||
             ${pkgs.tmux}/bin/tmux new-session -d -s main 2>/dev/null
-          exec ${pkgs.tmux}/bin/tmux new-session -A -s "main-''${TTY##*/}" -t '=main' \; new-window
+          ${pkgs.tmux}/bin/tmux new-session -A -s "main-''${TTY##*/}" -t '=main' \; new-window
         fi
         source ${pkgs.zsh-defer}/share/zsh-defer/zsh-defer.plugin.zsh
         zmodload zsh/datetime # EPOCHSECONDS + deja's EPOCHREALTIME
+
+        # --- vi-mode: viins/vicmd keymaps + cursor shape (DECSCUSR).
         bindkey -v
         KEYTIMEOUT=1
         # Cursor shape is the mode indicator: beam in insert, block in
-        # normal/visual (DECSCUSR; tmux >=3.2 forwards it). zle init doesn't
-        # fire keymap-select, so precmd pins the beam for each new prompt.
+        # normal/visual (tmux >= 3.2 forwards it). zle init doesn't fire
+        # keymap-select, so precmd pins the beam for each new prompt.
         zle-keymap-select() {
           case $KEYMAP in
             (main|viins) print -n -- '\e[6 q' ;;
@@ -101,6 +115,7 @@ in
         bindkey -M viins '^U' backward-kill-line
         bindkey -M vicmd '^H' vi-backward-char
         bindkey -M vicmd '^?' vi-backward-char
+
         setopt promptsubst
         PROMPT='%F{cyan}%~%f %# '
       '')
@@ -108,18 +123,27 @@ in
       (lib.mkOrder 1000 ''
         source ${direnvInit}
 
+        # --- Functions ---
         ns() {
+          if [[ $# -eq 0 ]]; then
+            print -u2 -- 'usage: ns <package> [nix-shell args…]'
+            return 1
+          fi
           local pkg="$1"; shift
           nix shell "nixpkgs#$pkg" "$@"
         }
 
-        # Warp directory - reads ~/.warprc (key:path format, backward compat)
+        # Warp directory — reads ~/.warprc (key:path format, backward compat).
         wd() {
-          local config_file=''${HOME}/.warprc
+          local config_file="$HOME/.warprc"
+          if [[ ! -r "$config_file" ]]; then
+            print -u2 -- "wd: no $config_file"
+            return 1
+          fi
           if [[ $# -eq 0 ]]; then
             local key target
             while IFS=':' read -r key target; do
-              [[ -n "$key" ]] && print -P "%F{green}$key%f -> $target"
+              [[ -n "$key" ]] && print -P "%F{green}''${key}%f -> $target"
             done < "$config_file"
             return
           fi
@@ -128,13 +152,25 @@ in
           if [[ -n "$target" ]]; then
             cd "$target"
           else
-            echo "wd: unknown warp point '$1'" >&2
+            print -u2 -- "wd: unknown warp point '$1'"
             return 1
           fi
+        }
+
+        # Fuzzy man-page search: pick from `man -k .`, parse "page (section)",
+        # and open the right page.
+        fman() {
+          local entry section page
+          entry=$(man -k . 2>/dev/null | fzf --height=40% --query="$*")
+          [[ -n "$entry" ]] || return 1
+          page=''${entry%% (*}
+          section=''${entry#*(}; section=''${section%%)*}
+          man "$section" "$page"
         }
       '')
 
       (lib.mkOrder 1500 ''
+        # --- Deferred plugins & prompt ---
         export DEJA_HIGHLIGHT_STYLE='fg=8,blink'
         export DEJA_CYCLE_KEY="^[^I"
         _init_deja() {
@@ -152,13 +188,21 @@ in
         if [[ "$TERM" != dumb ]]; then
           zsh-defer -12 source ${starshipInit}
         fi
-        toilet --font smbraille --termwidth $(fortune -n 50 -s)
+        # Banner for interactive shells; fortune text is the sole message.
+        toilet --font smbraille --termwidth "$(fortune -n 50 -s)"
       '')
     ];
   };
 
+  # --- Packages needed by this module so it is self-contained even on a
+  # --- headless `server` (where the GUI modules aren't pulled in).
   home.packages = [
     (import ../../packages/lsdot.nix { inherit pkgs; })
     pkgs.deja
+    pkgs.toilet
+    pkgs.fortune
+    pkgs.bat
+    pkgs.ripgrep
+    pkgs.fzf
   ];
 }

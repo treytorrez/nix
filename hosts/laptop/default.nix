@@ -1,50 +1,56 @@
+# =============================================================================
+# laptop — AMD daily driver
+# =============================================================================
 {
   pkgs,
   lib,
   config,
-  inputs,
   ...
 }:
 {
   imports = [
     ./hardware-configuration.nix
-    ../../modules/system/boot.nix
-    ../../modules/system/locale.nix
-    ../../modules/system/networking.nix
-    ../../modules/system/desktop.nix
-    ../../modules/system/audio.nix
-    ../../modules/system/programs.nix
-    ../../modules/system/packages.nix
-    ../../modules/system/users.nix
-    ../../modules/system/fonts.nix
-    ../../modules/system/focus-blacklist.nix
-    ../../modules/system/focus-mode.nix
-    ../../modules/system/ld.nix
-    ../../modules/system/tailscale.nix
-    ../../modules/system/podman.nix
-    ../../modules/system/llama-server.nix
-    ../../modules/system/fingerprint-laptop.nix
-    ../../modules/system/secrets.nix
-    ../../modules/system/stylix.nix
 
+    # --- System profiles ------------------------------------------------------
+    ../../profiles/system/base.nix
+    ../../profiles/system/desktop.nix
+    ../../profiles/system/laptop.nix
+
+    # --- System modules -------------------------------------------------------
+    ../../modules/system/gaming.nix
+    ../../modules/system/podman.nix
+    ../../modules/system/ld.nix
+    ../../modules/system/focus-mode.nix
+    ../../modules/system/focus-blacklist.nix
+    ../../modules/system/fingerprint-laptop.nix
+    ../../modules/system/llama-server.nix
   ];
 
   networking.hostName = "laptop";
   nixpkgs.config.allowUnfree = true;
 
   documentation.dev.enable = true;
-  home-manager.users.treyt = import ../../modules/home;
-  home-manager.backupFileExtension = ".bak";
+  documentation.man.cache.enable = true;
 
-  hardware = {
-    bluetooth.enable = true;
-    amdgpu.opencl.enable = true;
+  services.printing.enable = true;
+
+  home-manager.users.treyt = {
+    imports = [
+      ../../profiles/home/cli.nix
+      ../../profiles/home/dev.nix
+      ../../profiles/home/desktop.nix
+    ];
   };
+
+  # AMD OpenCL (for AGX/dense math + HIP isolation).
+  hardware.amdgpu.opencl.enable = true;
+
   users.users.treyt.extraGroups = [
     "video"
     "render"
     "dialout"
   ];
+
   security.sudo.extraRules = [
     {
       users = [ "treyt" ];
@@ -56,6 +62,15 @@
       ];
     }
   ];
+
+  # --- Local LLM ---------------------------------------------------------------
+  custom.llamaServer = {
+    enable = true;
+    # Pin the router to the discrete GPU, away from the iGPU's amd_comgr
+    # multi-target bug.
+    extraEnv.HIP_VISIBLE_DEVICES = "0";
+  };
+
   nix.gc = {
     automatic = true;
     dates = "weekly";

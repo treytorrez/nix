@@ -1,6 +1,6 @@
 # Secrets (`sops-nix`)
 
-All secrets live in `secrets/*.yaml`, age-encrypted per `.sops.yaml` (keys: `treyt`, `laptop`, `server`). At rebuild, sops-nix decrypts each declared secret to `/run/secrets/<name>`.
+All secrets live in `secrets/*.yaml`, age-encrypted per `.sops.yaml` (keys: `treyt`, `laptop`, `server`, `desktop`). At rebuild, sops-nix decrypts each declared secret to `/run/secrets/<name>`.
 
 **No plaintext secret is ever committed. Don't hand-type secrets into these files; use `scripts/enroll-secrets.sh`.**
 

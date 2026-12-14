@@ -1,10 +1,10 @@
 { config, ... }:
+# Noctalia — notification daemon / status bar / idle lock all in one.
 {
-  programs.noctalia = { # TODO: benchmark this vs mulitple independant tools that fill the same niche. notification daemon, status bar, idle lock screen, bluetooth management, volume or brightness OSD, and caffeine (may not be an exhaustive list). also, unsure if i prefer the style... yet to be seen
+  programs.noctalia = {
     enable = true;
 
-    # Noctalia's systemd user service. This is a module option, not a key
-    # inside the generated Noctalia settings.toml.
+    # Noctalia's systemd user service (module option, not a settings.toml key).
     systemd.enable = true;
 
     settings = {
@@ -16,7 +16,7 @@
           border = "primary";
           capsule = true;
           capsule_radius = 10;
-          capsule_thickness = 0.99999998137354851;
+          capsule_thickness = 1.0;
           center = [ "clock" "media" ];
           end = [ "tray" "notifications" "clipboard" "network" "bluetooth" "volume" "battery" "control-center" "session" ];
           margin_edge = 0;
@@ -39,105 +39,14 @@
       desktop_widgets.enabled = false;
       location.address = "Flagstaff, AZ";
 
+      # Lock screen out - no duplicate monitor blocks needed while disabled.
       lockscreen_widgets = {
         enabled = false;
         schema_version = 2;
-        widget_order = [
-          "lockscreen-login-box@HDMI-A-1"
-          "lockscreen-login-box@eDP-1"
-          "lockscreen-login-box@eDP-2"
-        ];
-        grid = {
-          cell_size = 16;
-          major_interval = 4;
-          visible = true;
-        };
-        widget = {
-          "lockscreen-login-box@HDMI-A-1" = {
-            box_height = 196.0;
-            box_width = 720.0;
-            cx = 960.0;
-            cy = 961.0;
-            output = "HDMI-A-1";
-            placement_height = 0.0;
-            placement_width = 0.0;
-            rotation = 0.0;
-            type = "login_box";
-            settings = {
-              background_color = "surface_variant";
-              background_opacity = 0.88;
-              background_radius = 12.0;
-              center_password_text = false;
-              input_opacity = 1.0;
-              input_radius = 6.0;
-              layout = "regular";
-              show_caps_lock = true;
-              show_keyboard_layout = true;
-              show_login_button = true;
-              show_media = true;
-              show_session_buttons = true;
-              show_unlock_hint = true;
-              show_weather = true;
-            };
-          };
-          "lockscreen-login-box@eDP-1" = {
-            box_height = 196.0;
-            box_width = 720.0;
-            cx = 800.0;
-            cy = 881.0;
-            output = "eDP-1";
-            placement_height = 0.0;
-            placement_width = 0.0;
-            rotation = 0.0;
-            type = "login_box";
-            settings = {
-              background_color = "surface_variant";
-              background_opacity = 0.88;
-              background_radius = 12.0;
-              center_password_text = false;
-              input_opacity = 1.0;
-              input_radius = 6.0;
-              layout = "regular";
-              show_caps_lock = true;
-              show_keyboard_layout = true;
-              show_login_button = true;
-              show_media = true;
-              show_session_buttons = true;
-              show_unlock_hint = true;
-              show_weather = true;
-            };
-          };
-          "lockscreen-login-box@eDP-2" = {
-            box_height = 196.0;
-            box_width = 720.0;
-            cx = 800.0;
-            cy = 881.0;
-            output = "eDP-2";
-            placement_height = 1000.0;
-            placement_width = 1600.0;
-            rotation = 0.0;
-            type = "login_box";
-            settings = {
-              background_color = "surface_variant";
-              background_opacity = 0.88;
-              background_radius = 12.0;
-              center_password_text = false;
-              input_opacity = 1.0;
-              input_radius = 6.0;
-              layout = "regular";
-              show_caps_lock = true;
-              show_keyboard_layout = true;
-              show_login_button = true;
-              show_media = true;
-              show_session_buttons = true;
-              show_unlock_hint = true;
-              show_weather = true;
-            };
-          };
-        };
       };
 
       notification = {
+        # Noctalia's own daemon is off; `mako` handles notifications.
         enable_daemon = false;
         layer = "overlay";
       };
@@ -149,8 +58,6 @@
         polkit_agent = true;
         panel.shadow = false;
       };
-
-
 
       widget = {
         audio_visualizer = {

@@ -1,38 +1,20 @@
 {
-  config,
   pkgs,
   lib,
+  hostname ? "laptop",
   ...
 }:
 
 let
   mod = "SUPER";
-  term = "foot";
+  term = "footclient";
   menu = "mew-run -i -p open: -l 10";
   runner = "mew-run -i -p run: -l 10";
   browser_personal = "librewolf -P default";
-  browser_school = "librewolf -P school";
-
-  # Smart Enter: if running inside tmux, split the window;
-  # otherwise spawn a new foot terminal.
-  # The terminal package can be overridden by passing termPkg as an argument.
-  # TODO: I feel like this is doable but sending stuff like this doesn't work. I presume this is a Nix issue
-  # also sending keystrokes is hacky and *also* does not work :(
-  #
-  # smartEnter = pkgs.writeShellScript "smart-enter" ''
-  #   set -euo pipefail
-  #   if [ -n "$TMUX" ]; then
-  #     tmux split-window
-  #   else
-  #     footclient &
-  #   fi
-  # '';
+  # `-P school` profile doesn't exist; use a private window instead.
+  browser_incognito = "librewolf --private-window";
 in
 {
-  home.packages = with pkgs; [
-    hyprpaper
-  ];
-
   # Stylix feeds the generated wallpaper into services.hyprpaper.settings;
   # this just runs the daemon.
   services.hyprpaper.enable = true;
@@ -55,32 +37,23 @@ in
         _var = mod;
       };
 
-      monitor = {
-        output = "eDP-2";
-        mode = "preferred";
-        # mode = "2560x1600@75";   # what the old conf line pinned
-        position = "0x0";
-        scale = "1.60";
-        vrr = 1;
-      };
-
-      # TODO: monitor scale 1.0, change other apps to be bigger
-      # monitor = lib.mkMerge [
-      #   (lib.mkIf (config.networking.hostName == "laptop") [
-      #     { output = "eDP-2"; mode = "2560x1600@75"; position = "0x0"; scale = "1.60"; }
-      #   ])
-      #   (lib.mkIf (config.networking.hostName == "desktop") [
-      #     { output = "eDP-2"; mode = "2560x1600@60"; position = "0x0"; scale = "1.60"; }
-      #   ])
-      #   (lib.mkIf (config.networking.hostName == "server") [
-      #     { output = "eDP-2"; mode = "1600x900@15"; position = "0x0"; scale = "1.0"; }
-      #   ])
-      # ];
-
-      # hopefully this is using the iGPU
-      # it, in fact, breaks entirely
-      # (note: uwsm users are told to put AQ_* vars in ~/.config/uwsm/env-hyprland instead)
-      # hl.env("AQ_DRM_DEVICES", "/dev/dri/by-path/pci-0000:07:00.0-card");
+      # Per-host monitor: laptop OLED at 1.60 scale with VRR; other hosts
+      # (e.g. the 27" iMac `desktop`) use auto-detection at 1:1.
+      monitor = lib.mkMerge [
+        (lib.mkIf (hostname == "laptop") {
+          output = "eDP-2";
+          mode = "preferred";
+          position = "auto";
+          scale = "1.60";
+          vrr = 1;
+        })
+        (lib.mkIf (hostname != "laptop") {
+          output = "";
+          mode = "preferred";
+          position = "auto";
+          scale = "1";
+        })
+      ];
 
       # -> hl.config({ ... })
       config = {
@@ -88,8 +61,6 @@ in
           gaps_in = 0;
           gaps_out = 0;
           border_size = 4;
-          ##color## "col.active_border" = "rgb(${gruvbox.bright_orange})";
-          ##color## "col.inactive_border" = "rgb(${gruvbox.gray_245})";
         };
         decoration = {
           rounding = 0;
@@ -110,6 +81,10 @@ in
             disable_while_typing = false;
           };
         };
+        # Render XWayland apps at crisp 1x to avoid fractional scaling blur.
+        xwayland = {
+          force_zero_scaling = true;
+        };
       };
 
       # -> one hl.bind(...) per list entry
@@ -123,8 +98,7 @@ in
           ];
         }
 
-        # Regular binds (on press)
-        # (the smartEnter variant is still just a TODO — see the let block)
+        # Launchers
         {
           _args = [
             "${mod} + RETURN"
@@ -134,19 +108,7 @@ in
         {
           _args = [
             "${mod} + SHIFT + RETURN"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${term}")'')
-          ];
-        }
-        {
-          _args = [
-            "${mod} + Z"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${browser_personal}")'')
-          ];
-        }
-        {
-          _args = [
-            "${mod} + SHIFT + Z"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${browser_school}")'')
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${term} env NO_TMUX=1 zsh")'')
           ];
         }
         {
@@ -161,6 +123,42 @@ in
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${runner}")'')
           ];
         }
+
+        # Browsers
+        {
+          _args = [
+            "${mod} + Z"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${browser_personal}")'')
+          ];
+        }
+        {
+          _args = [
+            "${mod} + SHIFT + Z"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("${browser_incognito}")'')
+          ];
+        }
+
+        # Notifications (mako)
+        {
+          _args = [
+            "${mod} + CTRL + N"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("makoctl dismiss")'')
+          ];
+        }
+        {
+          _args = [
+            "${mod} + CTRL + SHIFT + N"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("makoctl invoke")'')
+          ];
+        }
+        {
+          _args = [
+            "${mod} + CTRL + ALT + N"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("makoctl dismiss --all")'')
+          ];
+        }
+
+        # Editors
         {
           _args = [
             "${mod} + N"
@@ -173,6 +171,8 @@ in
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("footclient nvim '+cd /etc/nixos'")'')
           ];
         }
+
+        # Window state
         {
           _args = [
             "${mod} + SPACE"
@@ -237,27 +237,34 @@ in
             (lib.generators.mkLuaInline ''hl.dsp.window.move({ direction = "r" })'')
           ];
         }
+
+        # Mouse drag = bindm (SUPER + LMB moves, SUPER + RMB resizes)
         {
           _args = [
-            "ALT + mouse:272"
+            "${mod} + mouse:272"
+            (lib.generators.mkLuaInline "hl.dsp.window.drag()")
+            { mouse = true; }
+          ];
+        }
+        {
+          _args = [
+            "${mod} + mouse:273"
             (lib.generators.mkLuaInline "hl.dsp.window.resize()")
             { mouse = true; }
           ];
         }
-        
-        
-        # Layout
-        # "${mod}, F, fullscreen"
+
+        # Layout — Hyprland's `fullscreen` dispatcher: 0 = fullscreen, 1 = maximize
         {
           _args = [
-            "${mod} + SHIFT + F"
-            (lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({ internal = 0, client = 2, action = "set" })'')
+            "${mod} + F"
+            (lib.generators.mkLuaInline "hl.dsp.window.fullscreen(0)")
           ];
         }
         {
           _args = [
-            "${mod} + F"
-            (lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set" })'')
+            "${mod} + SHIFT + F"
+            (lib.generators.mkLuaInline "hl.dsp.window.fullscreen(1)")
           ];
         }
 
@@ -394,13 +401,9 @@ in
         {
           _args = [
             "${mod} + SHIFT + E"
-            (lib.generators.mkLuaInline "hl.dsp.exit()")
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("uwsm stop")'')
           ];
         }
-        # (wiki warns uwsm users against `exit`; consider instead:
-        #  (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("uwsm stop")''))
-
-        # "${mod} TAB, L, hyprexpo:expo, select" (needs the hyprexpo plugin)
 
         # Enter resize submap
         {
@@ -471,11 +474,6 @@ in
         }
       ];
 
-      # exec-once — both still disabled, as before:
-      ##color## hl.on("hyprland.start", function() hl.exec_cmd("hyprpaper") end)
-      # TODO: could these autostart apps be systemd things
-      # hl.on("hyprland.start", function() hl.exec_cmd("ashell") end)
-
       # was extraConfig — submaps are first-class in lua now
       define_submap = {
         _args = [
@@ -494,9 +492,6 @@ in
       };
     };
 
-    plugins = [
-      # TODO: Worth configuring if i have a status bar?
-      #pkgs.hyprlandPlugins.hyprbars
-    ];
+    plugins = [];
   };
 }

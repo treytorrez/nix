@@ -1,6 +1,7 @@
 {
   pkgs,
   config,
+  lib,
   ...
 }:
 let
@@ -28,50 +29,68 @@ let
       -font "$font_file" -pointsize 80 \
       label:@ascii.txt -trim +repage art.png
 
-    # 2560x1600 panel. The art is capped at 30% of the screen height
-    # (480px) and 2260px wide to leave margins on both sides.
+    # The art is capped at 30% of the screen height (480px) and 2260px wide
+    # to leave margins on both sides of the ${config.custom.stylix.wallpaperSize} panel.
     magick art.png -filter Lanczos -resize '2260x480>' art-fit.png
 
-    magick -size 2560x1600 xc:'${colors.base00}' art-fit.png \
+    magick -size ${config.custom.stylix.wallpaperSize} xc:'${colors.base00}' art-fit.png \
       -gravity southeast -geometry +150+140 -composite \
       -depth 8 "$out"
   '';
+
+  # System-wide font defaults. The monospace name must match the Stylix font
+  # here ("AtkynsonMono NFM"), not the older "AtkynsonMono Nerd Font" string.
+  systemFonts = with pkgs; [
+    nerd-fonts.atkynson-mono
+  ];
 in
 {
-  stylix = {
-    enable = true;
-    autoEnable = true;
-    polarity = "dark";
-    #config.stylix.targets.librewolf.profileNames` is not set. Declare profile
-    #names with 'config.stylix.targets.librewolf.profileNames = [
-    #"<PROFILE_NAME>" ];'.
-
-    cursor = {
-      package = pkgs.openzone-cursors;
-      name = "OpenZone_White";
-      size = 32;
-    };
-
-    # Base24 scheme; base16.nix maps base10-base17 onto base00-base0F when a
-    # target only understands base16.
-    base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark-hard.yaml";
-    image = wallpaper;
-    fonts = {
-      monospace = {
-        package = pkgs.nerd-fonts.atkynson-mono;
-        name = "AtkynsonMono NFM";
-      };
-      serif = config.stylix.fonts.monospace;
-      sansSerif = config.stylix.fonts.monospace;
-
-      emoji = {
-        package = pkgs.noto-fonts-monochrome-emoji;
-        name = "Noto Monochrome Emoji";
-      };
-    };
+  options.custom.stylix.wallpaperSize = lib.mkOption {
+    type = lib.types.str;
+    default = "2560x1600";
+    description = "Canvas size for the generated wallpaper (WxH).";
   };
 
-  # Stable path for anything that wants the generated wallpaper directly.
-  environment.etc."wallpaper.png".source = wallpaper;
+  config = {
+    stylix = {
+      enable = true;
+      autoEnable = true;
+      polarity = "dark";
 
+      cursor = {
+        package = pkgs.openzone-cursors;
+        name = "OpenZone_White";
+        size = 32;
+      };
+
+      # Base16 scheme (gruvbox-dark-hard); targets that only understand base16
+      # slots map the extra base10-base17 entries onto the closest base00-base0F.
+      base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark-hard.yaml";
+      image = wallpaper;
+      fonts = {
+        monospace = {
+          package = pkgs.nerd-fonts.atkynson-mono;
+          name = "AtkynsonMono NFM";
+        };
+        serif = config.stylix.fonts.monospace;
+        sansSerif = config.stylix.fonts.monospace;
+
+        emoji = {
+          package = pkgs.noto-fonts-monochrome-emoji;
+          name = "Noto Monochrome Emoji";
+        };
+      };
+    };
+
+    fonts = {
+      enableDefaultPackages = true;
+      packages = systemFonts;
+      fontconfig.defaultFonts = {
+        monospace = [ "AtkynsonMono NFM" ];
+      };
+    };
+
+    # Stable path for anything that wants the generated wallpaper directly.
+    environment.etc."wallpaper.png".source = wallpaper;
+  };
 }

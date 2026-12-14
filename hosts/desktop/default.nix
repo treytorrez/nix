@@ -1,50 +1,58 @@
+# =============================================================================
+# desktop — 27" late-2013 iMac (Broadcom wl wifi)
+# =============================================================================
 {
   pkgs,
   lib,
   config,
-  inputs,
   ...
 }:
-let
-  pkgsUnstable = import inputs.nixpkgs-unstable {
-    system = pkgs.stdenv.hostPlatform.system;
-    config = {
-      allowUnfree = true;
-      allowInsecurePredicate = pkg: builtins.elem (lib.getName pkg) [ "broadcom-sta" ];
-    };
-  };
-in
 {
   imports = [
     ./hardware-configuration.nix
-    ../../modules/system/boot.nix
-    ../../modules/system/locale.nix
-    ../../modules/system/networking.nix
-    ../../modules/system/desktop.nix
-    ../../modules/system/audio.nix
-    ../../modules/system/programs.nix
-    ../../modules/system/packages.nix
-    ../../modules/system/users.nix
-    ../../modules/system/fonts.nix
-    ../../modules/system/focus-blacklist.nix
+
+    # --- System profiles ------------------------------------------------------
+    ../../profiles/system/base.nix
+    ../../profiles/system/desktop.nix
+
+    # --- System modules -------------------------------------------------------
+    ../../modules/system/wifi.nix
     ../../modules/system/focus-mode.nix
-    ../../modules/system/tailscale.nix
-    ../../modules/system/secrets.nix
-    ../../modules/system/stylix.nix
+    ../../modules/system/focus-blacklist.nix
   ];
 
   networking.hostName = "desktop";
+  nixpkgs.config.allowUnfree = true;
   nixpkgs.config.allowInsecurePredicate = pkg: builtins.elem (lib.getName pkg) [ "broadcom-sta" ];
 
-  home-manager.users.treyt = import ../../modules/home;
-  home-manager.backupFileExtension = ".bak";
-  nixpkgs.config.allowUnfree = true;
+  home-manager.users.treyt = {
+    imports = [
+      ../../profiles/home/cli.nix
+      ../../profiles/home/dev.nix
+      ../../profiles/home/desktop.nix
+    ];
+  };
 
+  # --- Headless-ish boot -------------------------------------------------------
+  boot.plymouth.enable = false;
+  documentation.man.cache.enable = false;
+
+  nix.optimise.dates = [ "monthly" ];
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than +3";
+  };
+
+  # --- Theming -----------------------------------------------------------------
+  # iMac has a non-retina 2560x1440 panel (not 2560x1600 like the laptop).
+  custom.stylix.wallpaperSize = "2560x1440";
+
+  # --- Broadcom wl wifi ---------------------------------------------------------
+  # Uses boot.nix's default linuxPackages_latest (7.3+, supersedes the old
+  # EOL linux_7_2 pin while keeping broadcom_sta working).
   boot.extraModulePackages = [ config.boot.kernelPackages.broadcom_sta ];
   boot.kernelModules = [ "wl" ];
-  # You may have to pin this to avoid wifi breakage
-  # Pinned to unstable branch to grab a fix for the wifi
-  boot.kernelPackages = pkgsUnstable.linuxKernel.packages.linux_7_2;
   boot.blacklistedKernelModules = [
     "b43"
     "bcma"
@@ -53,13 +61,10 @@ in
     "brcmfmac"
     "brcmutil"
   ];
+  # iMac 27" audio quirk: the HDA codec needs the 27" model variant.
   boot.extraModprobeConfig = ''
     options snd-hda-intel model=imac27_122
   '';
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than +3";
-  };
+
   system.stateVersion = "26.05";
 }

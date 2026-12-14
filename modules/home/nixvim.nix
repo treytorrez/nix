@@ -1,17 +1,17 @@
+# nixvim.nix — Neovim configured via the home-manager nixvim module.
+#
+# `inputs` is deliberately absent: Home Manager runs with `useGlobalPkgs = true`,
+# so per-nixvim `nixpkgs.source`/`nixpkgs.config` overrides would be both ignored
+# and conflicting. Nixvim therefore uses the global nixpkgs (already unfree-enabled
+# at the top level).
 {
   pkgs,
-  inputs,
-  config,
-  lib,
   ...
 }:
 {
-  #fonts.font = ["nerd-fonts.atkynson-mono"];
   programs.nixvim = {
+    # --- Global editor options -------------------------------------------
     enable = true;
-    nixpkgs.source = inputs.nixpkgs;
-    # some of the warnings say to do this
-    nixpkgs.config.allowUnfree = true;
 
     opts = {
       splitright = true;
@@ -26,15 +26,15 @@
       relativenumber = true;
       fillchars = "vert:▏";
       cursorline = true;
-      #guifont = "${lib.escape [" "] config.stylix.fonts.monospace.name}:${toString config.stylix.fonts.sizes.applications}";
     };
 
     globals = {
       netrw_preview = 1;
       netrw_liststyle = 3;
+      mapleader = " ";
     };
 
-    # Performance optimizations
+    # --- Performance -------------------------------------------------------
     performance.byteCompileLua = {
       enable = true;
       configs = true;
@@ -43,8 +43,7 @@
       plugins = true;
     };
 
-    #colorschemes.gruvbox.enable = true;
-
+    # Guard against cmp_nvim_lsp calling a removed vim.lsp API on load.
     extraConfigLua = ''
       vim.api.nvim_create_autocmd("User", {
         pattern = "VeryLazy",
@@ -64,16 +63,15 @@
       })
     '';
 
-    globals.mapleader = " ";
+    # Extra binaries exposed on nvim's PATH (e.g. the typst formatter).
+    extraPackages = [ pkgs.typstyle ];
 
+    # --- Plugins ------------------------------------------------------------
     plugins = {
-      # Lazy loading infrastructure
+      # Lazy-loading infrastructure
       lz-n.enable = true;
 
       # UI/UX
-      # TODO: https://nix-community.github.io/nixvim/plugins/typst-preview/index.html
-      # TODO: https://nix-community.github.io/nixvim/plugins/typst-vim/index.html
-      # TODO: typst previewer & typst fomatter/linter/whatever
       lualine.enable = true;
       neoscroll.enable = true;
       auto-save.enable = true;
@@ -98,14 +96,6 @@
               group = "LSP";
             }
             {
-              __unkeyed = "<leader>n";
-              group = "Notebook";
-            }
-            {
-              __unkeyed = "<leader>q";
-              group = "Quarto";
-            }
-            {
               __unkeyed = "<leader>t";
               group = "Toggle";
             }
@@ -118,7 +108,6 @@
       };
       lazygit.enable = true;
       telescope.enable = true;
-      fzf-lua.enable = true;
       markview.enable = true;
       mini-icons = {
         enable = true;
@@ -127,12 +116,11 @@
       mini-indentscope = {
         enable = true;
         settings = {
-          symbol = "│"; # your custom symbol
+          symbol = "│";
           draw = {
-            # NOTE: must be a plain Lua *expression*, NOT a `return`
-            # statement. nix wraps opts values in parentheses; a bare
-            # `(return ...)` is invalid Lua and makes the build fail with
-            # "unexpected symbol near 'return'".
+            # Plain Lua *expression* (not a `return`): nix wraps option values
+            # in parentheses, so a bare `return` would be invalid Lua and fail
+            # the build ("unexpected symbol near 'return'").
             animation = pkgs.lib.mkLuaInline ''
               require("mini.indentscope").gen_animation.none()
             '';
@@ -164,7 +152,6 @@
               { name = "nvim_lsp"; }
               { name = "path"; }
               { name = "buffer"; }
-              { name = "otter"; }
             ];
           };
           markdown = {
@@ -172,7 +159,6 @@
               { name = "nvim_lsp"; }
               { name = "path"; }
               { name = "buffer"; }
-              { name = "otter"; }
             ];
           };
         };
@@ -193,16 +179,7 @@
         };
       };
 
-      # Notebook/Quarto support
-      # TODO: fix
-      #      quarto = {
-      #        enable = true;
-      #        lazyLoad.settings = {
-      #          ft = "quarto";
-      #        };
-      #      };
-
-      # LSP in code blocks
+      # LSP in markdown/quarto code blocks
       otter = {
         enable = true;
         autoActivate = false;
@@ -214,58 +191,11 @@
         };
       };
 
-      # Image rendering (Kitty support)
-      image = {
-        enable = true;
-        lazyLoad.settings = {
-          ft = [
-            "quarto"
-            "markdown"
-            "vimwiki"
-          ];
-        };
-      };
-
-      # Jupyter kernel
-      #molten = {
-      #enable = true;
-      #python3Dependencies =
-      #p: with p; [
-      #pynvim
-      #jupyter-client
-      #cairosvg
-      #ipython
-      #nbformat
-      #ipykernel
-      ## Add R kernel support
-      #];
-      #settings = {
-      #image_provider = "image.nvim";
-      #auto_open_output = true;
-      #enter_output_behavior = "open_and_enter";
-      #output_win_max_height = 20;
-      #wrap_output = true;
-      #virt_text_output = true;
-      #};
-      ##---
-      ## Molten doesn't lazy load commands apparently :(
-      ##---
-      ##        lazyLoad.settings = {
-      ##          cmd = [
-      ##            "MoltenInit"
-      ##            "MoltenEvaluateOperator"
-      ##            "MoltenEvaluateLine"
-      ##            "MoltenEvaluateVisual"
-      ##            "MoltenReevaluateCell"
-      ##            "MoltenDelete"
-      ##            "MoltenShowOutput"
-      ##            "MoltenHideOutput"
-      ##          ];
-      ##        };
-      #};
+      # Typst preview panel in the browser (depends on tinymist + websocat)
+      typst-preview.enable = true;
     };
 
-    # LSP Configuration
+    # --- LSP Configuration ------------------------------------------------
     lsp = {
       servers = {
         "*" = {
@@ -285,8 +215,7 @@
           config = {
             cmd = [
               "sqruff"
-              "lint"
-              "."
+              "lsp"
             ];
             filetypes = [
               "sql"
@@ -296,8 +225,6 @@
 
         harper_ls = {
           enable = true;
-          # any reason to have this?
-          #packageFallback = true;
           config = {
             cmd = [
               "harper-ls"
@@ -311,9 +238,9 @@
             ];
           };
         };
-        # Go
-        # `vim.lsp.enable` (which nixvim uses for `lsp.servers`) only starts
-        # the server when a buffer with one of these filetypes is opened.
+
+        # Go — `vim.lsp.enable` (used by nixvim) only starts the server when a
+        # buffer with one of these filetypes is opened.
         gopls = {
           enable = true;
           packageFallback = true;
@@ -343,8 +270,7 @@
                   parameterNames = true;
                   rangeVariableTypes = true;
                 };
-                # Staticcheck is useful but relatively expensive. Enable it
-                # if you want more diagnostics at the cost of some CPU.
+                # Staticcheck is useful but expensive; keep it off for CPU.
                 "ui.diagnostic.staticcheck" = false;
                 "ui.diagnostic.analyses" = {
                   unusedparams = true;
@@ -355,15 +281,13 @@
           };
         };
 
-        # Rust
-        # rust-analyzer is the official, full-featured Rust LSP. It is also
+        # Rust — rust-analyzer is the official, full-featured Rust LSP. It is
         # the heaviest part of this setup; `checkOnSave = false` keeps it
         # lighter by not running `cargo check` on every save.
         rust_analyzer = {
           enable = true;
           packageFallback = true;
-          # rust-analyzer needs cargo/rustc to understand Cargo projects,
-          # and rustfmt for formatting support.
+          # Needs cargo/rustc to understand Cargo projects, rustfmt for format.
           cargo.enable = true;
           rustc.enable = true;
           rustfmt.enable = true;
@@ -432,81 +356,16 @@
         lua_ls = {
           enable = true;
         };
+
+        # Typst
+        tinymist = {
+          enable = true;
+        };
       };
     };
 
-    # Keybindings - Spacemacs style
+    # --- Keybindings (Spacemacs style) --------------------------------------
     keymaps = [
-      # ===== Notebook Operations (n) =====
-      {
-        mode = "n";
-        key = "<leader>ni";
-        action = "<cmd>MoltenInit<cr>";
-        options.desc = "Initialize kernel";
-      }
-      {
-        mode = "n";
-        key = "<leader>nr";
-        action = "<cmd>MoltenEvaluateLine<cr>";
-        options.desc = "Run current line";
-      }
-      {
-        mode = "v";
-        key = "<leader>nr";
-        action = ":<C-u>MoltenEvaluateVisual<cr>gv";
-        options.desc = "Run selection";
-      }
-      {
-        mode = "n";
-        key = "<leader>nR";
-        action = "<cmd>MoltenReevaluateCell<cr>";
-        options.desc = "Re-run cell";
-      }
-      {
-        mode = "n";
-        key = "<leader>no";
-        action = "<cmd>MoltenShowOutput<cr>";
-        options.desc = "Show output";
-      }
-      {
-        mode = "n";
-        key = "<leader>nh";
-        action = "<cmd>MoltenHideOutput<cr>";
-        options.desc = "Hide output";
-      }
-      {
-        mode = "n";
-        key = "<leader>nd";
-        action = "<cmd>MoltenDelete<cr>";
-        options.desc = "Delete cell";
-      }
-      {
-        mode = "n";
-        key = "<leader>nx";
-        action = "<cmd>MoltenInterrupt<cr>";
-        options.desc = "Interrupt execution";
-      }
-
-      # ===== Quarto Operations (q) =====
-      {
-        mode = "n";
-        key = "<leader>qp";
-        action = "<cmd>QuartoPreview<cr>";
-        options.desc = "Preview document";
-      }
-      {
-        mode = "n";
-        key = "<leader>qc";
-        action = "<cmd>QuartoClosePreview<cr>";
-        options.desc = "Close preview";
-      }
-      {
-        mode = "n";
-        key = "<leader>qa";
-        action = "<cmd>QuartoActivate<cr>";
-        options.desc = "Activate Quarto";
-      }
-
       # ===== LSP Operations (l) =====
       {
         mode = "n";
@@ -550,11 +409,13 @@
         action = "<cmd>lua vim.lsp.buf.code_action()<cr>";
         options.desc = "Code actions";
       }
+      # Diagnostics float lives under `<leader>lk` — it was `<leader>ldi`,
+      # which collided with `<leader>ld` (goto definition).
       {
         mode = "n";
-        key = "<leader>ldi";
+        key = "<leader>lk";
         action = "<cmd>lua vim.diagnostic.open_float()<cr>";
-        options.desc = "View Diagnostic";
+        options.desc = "View diagnostics";
       }
       {
         mode = "n";
@@ -569,13 +430,27 @@
         options.desc = "Rename symbol";
       }
 
-      # ===== Disabled built-in keys =====
+      # ===== Insert-mode word editing =====
+      # Keep `<C-w>` disabled (deleting a whole word backward while typing is
+      # too easy to hit by accident); expose the standard ctrl+backspace and
+      # ctrl+delete behavior instead.
       {
-        # TODO: this stays disabled, enable ctrl+delete instead to maintain consistency with most other programs and keep me from exiting my tabs by accident
         mode = "i";
         key = "<C-w>";
         action = "<Nop>";
         options.desc = "Disabled Ctrl-w in insert mode";
+      }
+      {
+        mode = "i";
+        key = "<C-BS>";
+        action = "<C-w>";
+        options.desc = "Delete word backward";
+      }
+      {
+        mode = "i";
+        key = "<C-Del>";
+        action = "<C-o>dw";
+        options.desc = "Delete word forward";
       }
 
       # ===== File/Find Operations (f) =====
@@ -623,12 +498,6 @@
         action = "<cmd>!git stash pop<cr>";
         options.desc = "Git stash pop";
       }
-      #      {
-      #        mode = "n";
-      #        key = "<leader>gp";
-      #        action = "<cmd>LazyGit push<cr>";
-      #        options.desc = "Push";
-      #      }
       {
         mode = "n";
         key = "<leader>gl";
@@ -656,7 +525,7 @@
         options.desc = "Previous buffer";
       }
 
-      # Quick access keybinds (no prefix)
+      # ===== Quick access (no prefix) =====
       {
         mode = "n";
         key = "K";
@@ -677,15 +546,4 @@
       }
     ];
   };
-  home.packages = with pkgs; [
-    (rWrapper.override {
-      packages = with rPackages; [
-        IRkernel
-        # Add other R packages you want
-        ggplot2
-        dplyr
-        tidyr
-      ];
-    })
-  ];
 }

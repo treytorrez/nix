@@ -2,18 +2,21 @@
   pkgs,
   lib,
   config,
+  ffExtensions,
   ...
 }:
 let
-  c = config.lib.stylix.colors;
+  # withHashtag prefixes the baseXX hex with `#` so CSS values are valid colors.
+  c = config.lib.stylix.colors.withHashtag;
 in
 {
+  stylix.targets.librewolf.profileNames = [ "default" ];
+
   programs.librewolf = {
     enable = true;
     package = pkgs.librewolf;
     nativeMessagingHosts = [
       pkgs.tridactyl-native
-      #pkgs.firefoxpwa
     ];
     profiles = {
       default = {
@@ -41,18 +44,13 @@ in
             }
           ];
         };
-        # EXTENSIONS ==================================================
-        # TODO check extension file for hash management
-        extensions =
-          let
-            exts = import ./librewolf-extensions.nix { inherit pkgs lib; };
-          in
-          {
-            # extensions are packaged WITH their settings to reduce me having to type names more than once.
-            packages = lib.mapAttrsToList (_: e: e.package) exts;
-            settings = lib.mapAttrs (_: e: e.settings) exts;
-          };
-        #==============================================================
+        # Extensions are packaged WITH their settings to avoid naming them twice.
+        extensions = let
+          exts = import ./librewolf-extensions.nix { inherit pkgs lib ffExtensions; };
+        in {
+          packages = lib.mapAttrsToList (_: e: e.package) exts;
+          settings = lib.mapAttrs (_: e: e.settings) exts;
+        };
 
         search = {
           force = true;
@@ -62,7 +60,7 @@ in
               name = "Startpage";
               urls = [
                 {
-                  template = "https://www.startpage.com/do/mypage.pl?prfe=d15f1fa664d34af0387639b87c9c68555b716ae7dda02264df63c37cb6a079e1e2d24af37c3944f6d96349d29fc40cd72b307e908f58c70fbe967d94f87b01c9e8b99f0282b28055bfb75a29309fd22cbd";
+                  template = "https://www.startpage.com/do/mypage.pl?prfe=d15f1fa664d34af0387639b7c9c68555b716ae7dda02264df63c37cb6a079e1e2d24af37c3944f6d96349d29fc40cd72b307e908f58c70fbe967d94f87b01c9e8b99f0282b28055bfb75a29309fd22cbd";
                   params = [
                     {
                       name = "query";
@@ -123,16 +121,17 @@ in
 
             bing.metaData.hidden = true;
             google.metaData.hidden = true;
-            #google.metaData.alias = "@g"; # builtin engines only support specifying one additional alias
           };
-
         };
-        # TODO: add vertical tabs default
-        # memory: fewer content processes (default 8, each ~150-500MB).
-        # Slightly weaker tab isolation; raise back if you hit instability.
+
+        # Fewer content processes (default 8, each ~150-500MB). Slightly weaker
+        # tab isolation; raise back if you hit instability.
         settings = {
           "dom.ipc.processCount" = 2;
           "browser.cache.memory.capacity" = 262144; # cap mem cache at 256MB
+          # Vertical tabs on by default.
+          "sidebar.revamp" = true;
+          "sidebar.verticalTabs" = true;
         };
         userChrome = ''
           /* no rounding!! */

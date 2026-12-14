@@ -1,18 +1,5 @@
-### [core]
-###     pager = delta
-###
-### [interactive]
-###     diffFilter = delta --color-only
-###
-### [delta]
-###     navigate = true  # use n and N to move between diff sections
-###     dark = true      # or light = true, or omit for auto-detection
-###
-### [merge]
-###     conflictStyle = zdiff3
-
-{ ... }:
-{
+{ ... }: {
+  # delta as the pager + diff filter; vi/zsh-influenced merge conflict layout.
   programs.git = {
     enable = true;
     settings = {
@@ -25,7 +12,8 @@
       };
 
       delta = {
-        navigate = "true";
+        # navigate = true — n/N move between diff hunks
+        navigate = true;
       };
 
       merge = {

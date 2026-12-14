@@ -1,9 +1,11 @@
-# /etc/nixos/modules/system/podman.nix
+# ============================================================================
+# podman: container runtime.
+# ============================================================================
 { ... }:
 {
-virtualisation.podman = {
-  enable = true;
-    #  dockerCompat = true;       # 'docker' command points to podman
-    #  dockerSocket.enable = true; # exposes a Docker-compatible socket
-};
+  virtualisation.podman = {
+    enable = true;
+    # dockerCompat = true;         # 'docker' command aliases to podman
+    # dockerSocket.enable = true;   # expose a Docker-compatible socket
+  };
 }

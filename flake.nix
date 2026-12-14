@@ -13,24 +13,13 @@
   # ---------------------------------------------------------------------------
   # INPUTS
   # ---------------------------------------------------------------------------
-  nixConfig = {
-    extra-substituters = [ "https://noctalia.cachix.org" ];
-    extra-trusted-public-keys = [
-      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-    ];
-  };
   inputs = {
     # --- Nixpkgs channels ----------------------------------------------------
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     # Pinned because `brave` was removed from nixpkgs-unstable on 2026-11-03.
     # This is a nixos-26.05 revision that still provides brave 1.99.55.
     nixpkgs-brave.url = "github:NixOS/nixpkgs/ac588ef1c914865dad517b337ea0eb9694a4021c";
-
-    # --- AI / Agents ---------------------------------------------------------
-    #lilbee.url = "github:tobocop2/lilbee";
-    #lilbee.inputs.nixpkgs.follows = "nixpkgs";
 
     # --- User environment ----------------------------------------------------
     home-manager = {
@@ -69,10 +58,6 @@
       url = "github:4evy/nixcord";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixcraft = {
-      url = "github:loystonpais/nixcraft";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     voxtype = {
       url = "github:peteonrails/voxtype";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -82,6 +67,41 @@
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # --- Firefox / LibreWolf extensions ---------------------------------------
+    # Managed declaratively via flake inputs (see ideas/lockfile-hash-management.md).
+    "ffext-uBlock0@raymondhill.net" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+      flake = false;
+    };
+    "ffext-CanvasBlocker@kkapsner.de" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/canvasblocker/latest.xpi";
+      flake = false;
+    };
+    "ffext-jid1-MnnxcxisBPnSXQ@jetpack" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi";
+      flake = false;
+    };
+    "ffext-{74145f27-f039-47ce-a470-a662b129930a}" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/clearurls/latest.xpi";
+      flake = false;
+    };
+    "ffext-@testpilot-containers" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/multi-account-containers/latest.xpi";
+      flake = false;
+    };
+    "ffext-78272b6fa58f4a1abaac99321d503a20@proton.me" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/proton-pass/latest.xpi";
+      flake = false;
+    };
+    "ffext-tridactyl.vim@cmcaine.co.uk" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/tridactyl-vim/latest.xpi";
+      flake = false;
+    };
+    "ffext-90f8e9e4-6972-44bd-bb63-1f4fb47f7790" = {
+      url = "https://addons.mozilla.org/firefox/downloads/latest/another-gruvbox-material-dark/latest.xpi";
+      flake = false;
     };
 
   };
@@ -104,6 +124,14 @@
       ...
     }:
     let
+      lib = nixpkgs.lib;
+
+      # Extract the Firefox / LibreWolf extension inputs (each prefixed with
+      # "ffext-") and strip the prefix to get the bare addon id.
+      ffExtensions = lib.mapAttrs'
+        (name: src: { name = lib.removePrefix "ffext-" name; value = src; })
+        (lib.filterAttrs (name: _: lib.hasPrefix "ffext-" name) inputs);
+
       # -----------------------------------------------------------------------
       # mkHost — create a NixOS configuration for a given hostname + system
       # -----------------------------------------------------------------------
@@ -132,6 +160,8 @@
                   nixcord
                   voxtype
                   nixvim
+                  hostname
+                  ffExtensions
                   ;
               };
               home-manager.sharedModules = [
@@ -142,10 +172,10 @@
               nixpkgs.overlays = [
                 # Custom packages
                 (final: prev: {
-                  nixvim = inputs.nixvim.packages.${final.system}.default;
+                  nixvim = inputs.nixvim.packages.${final.stdenv.hostPlatform.system}.default;
                   # brave was removed from nixpkgs-unstable; pull it from the
                   # pinned nixpkgs-brave input instead.
-                  brave = inputs.nixpkgs-brave.legacyPackages.${final.system}.brave;
+                  brave = inputs.nixpkgs-brave.legacyPackages.${final.stdenv.hostPlatform.system}.brave;
                 })
                 # Third-party overlays
                 inputs.emacs-overlay.overlays.default
@@ -157,15 +187,16 @@
       # -----------------------------------------------------------------------
       # mkDroid — create a nix-on-droid configuration for a given hostname
       # -----------------------------------------------------------------------
-      mkDroid =
-        hostname:
-        nix-on-droid.lib.nixOnDroidConfiguration {
-          pkgs = import nixpkgs { system = "aarch64-linux"; };
-          modules = [
-            ./hosts/${hostname}
-            stylix.nixOnDroidModules.stylix
-          ];
-        };
+      # Parked until hosts/mobile is created.
+      # mkDroid =
+      #   hostname:
+      #   nix-on-droid.lib.nixOnDroidConfiguration {
+      #     pkgs = import nixpkgs { system = "aarch64-linux"; };
+      #     modules = [
+      #       ./hosts/${hostname}
+      #       stylix.nixOnDroidModules.stylix
+      #     ];
+      #   };
     in
     {
       # --- NixOS machines ----------------------------------------------------
@@ -176,8 +207,9 @@
       };
 
       # --- Android (nix-on-droid) -------------------------------------------
-      nixOnDroidConfigurations = {
-        mobile = mkDroid "mobile";
-      };
+      # Parked until hosts/mobile is created.
+      # nixOnDroidConfigurations = {
+      #   mobile = mkDroid "mobile";
+      # };
     };
 }

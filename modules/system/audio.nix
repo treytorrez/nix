@@ -7,11 +7,12 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    extraConfig.pipewire."context.properties" = {
-      "default.clock.rate" = 48000;
-      "node.param.Props" = [
-        { "volume" = 1.15; }
-      ];
+
+    # Force 48kHz as the default sample rate for all PipeWire clients.
+    extraConfig.pipewire."10-clock-rate" = {
+      "context.properties" = {
+        "default.clock.rate" = 48000;
+      };
     };
   };
 }

@@ -12,7 +12,9 @@
       "wheel"
       "input"
     ];
-    packages = with pkgs; [ kdePackages.kate ]; # TODO: why did i put this here
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINB1GwGfYzQtX43Arq+Uh8Wgw7bfRMbxDLuawUGMWCG0 treyt@laptop"
+    ];
     shell = pkgs.zsh;
   };
   security.sudo.extraRules = [{

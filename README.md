@@ -30,21 +30,31 @@ zsh tests/tmux-grouping.zsh
 | Host | Hardware | Notes |
 |---|---|---|
 | `laptop` | AMD (RX 6800S + 680M) | Daily driver, `llama-server` (ROCm pinned to dGPU), Goodix fingerprint, Podman |
-| `desktop` | iMac 2013 | Broadcom `wl` WiFi, kernel pinned to `linux_7_2` |
-| `server` | Dell Latitude (NVIDIA legacy 580) | `llama-server`, SearXNG, CUDA cache |
+| `desktop` | 27" late-2013 iMac | Broadcom `wl` WiFi, kernel pinned to `linux_7_2` |
+| `server` | Dell Precision 7720 (NVIDIA legacy 580) | `llama-server`, SearXNG, CUDA cache |
 
 ## Layout
 
 - `flake.nix` — inputs, overlays (`emacs-overlay`, `nixvim`), `mkHost`
 - `hosts/<host>/default.nix` — host-specific imports, hardware, sops, GC
-- `modules/system/` — NixOS modules (`common.nix` for system packages/zram/optimise, `desktop.nix` for SDDM + Hyprland/UWSM, `llama-server.nix` for local GGUF router in `/var/lib/models`, `stylix.nix`, etc.)
-- `modules/home/` — Home Manager modules imported via `modules/home/default.nix` (Hyprland, Noctalia, Foot, Kitty, Zsh, Tmux, Nixvim, Emacs, Zed, LibreWolf, `pi-coding-agent`, `llm`)
+- `profiles/system/` — shared NixOS profiles layered onto every host:
+  - `base.nix` — Nix, boot, locale, networking, users, secrets, Tailscale, CLI packages (all hosts)
+  - `desktop.nix` — audio, desktop session, Stylix, desktop packages (`laptop`, `desktop`)
+  - `laptop.nix` — TLP/Upower/fwupd, Bluetooth, wifi (`laptop`)
+  - `server.nix` — headless boot/plymouth/kernel/man-cache defaults (`server`)
+- `profiles/home/` — Home Manager profiles (imported by the hosts):
+  - `cli.nix` — zsh/starship/git/tmux/direnv + `nr` (safe on headless hosts)
+  - `dev.nix` — Nixvim, `llm`, `pi-coding-agent` + LSPs/formatters
+  - `desktop.nix` — Hyprland, Noctalia, Mako, Foot, Mew, LibreWolf, Nixcord, Emacs, Zed, Voxtype, fonts
+- `modules/system/` — NixOS modules (boot, desktop, `llama-server.nix` for local GGUF router in `/var/lib/models`, `stylix.nix`, etc.)
+- `modules/home/` — individual Home Manager modules (Hyprland, Noctalia, Mako, Foot, Zsh, Tmux, Nixvim, Emacs, Zed, LibreWolf, `pi-coding-agent`, `llm`)
+- `archive/` — old/retired modules kept for reference
 - `packages/` — custom derivations
 - `secrets/` — `sops-nix` encrypted YAML files (see `SECRETS.md`)
 
 ## Local LLM (`modules/system/llama-server.nix`)
 
-`llama-server` runs as a user service on `127.0.0.1:8080` in router mode:
+`llama-server` runs at `127.0.0.1:8080`, SearXNG at `127.0.0.1:8888`. On the laptop it runs as a user service; on the headless `server` it runs as a system service:
 - Drop GGUF models into `/var/lib/models` (or HuggingFace cache in `/var/lib/models/hf/hub`, writable by the `models` group).
 - Models load on demand and unload after 5 minutes idle (`--sleep-idle-seconds 300`).
 - Context is set to 32K with `q8_0` KV cache (`--ctx-size 32768 -ctk q8_0 -ctv q8_0`).

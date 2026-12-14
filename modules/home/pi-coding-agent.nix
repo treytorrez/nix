@@ -1,5 +1,5 @@
-{ config, pkgs, ... }:
-{
+{ config, pkgs, ... }: {
+  # Pi coding agent: OpenRouter-backed with node tooling.
   programs.pi-coding-agent = {
     enable = true;
     configDir = "${config.home.homeDirectory}/.config/pi/agent";
@@ -21,6 +21,5 @@
         maxRetries = 3;
       };
     };
-
   };
 }

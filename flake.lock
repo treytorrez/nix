@@ -89,6 +89,102 @@
         "type": "github"
       }
     },
+    "ffext-78272b6fa58f4a1abaac99321d503a20@proton.me": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-9YAe3M7kvJQlY9E57gtGK8AD795o4ViR54NLmZtlXrg=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/proton-pass/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/proton-pass/latest.xpi"
+      }
+    },
+    "ffext-90f8e9e4-6972-44bd-bb63-1f4fb47f7790": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-AwndgMBXQVjiyP0fiSH0oDGU2RSO9IBcAfjCFEz343c=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/another-gruvbox-material-dark/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/another-gruvbox-material-dark/latest.xpi"
+      }
+    },
+    "ffext-@testpilot-containers": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-5QJgOqeqdarV3DO8CaW/7OyeDxOeL0bJQV4rcREtcnc=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/multi-account-containers/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/multi-account-containers/latest.xpi"
+      }
+    },
+    "ffext-CanvasBlocker@kkapsner.de": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-heRoDejeTLX1Zzf0+dhVv+SoU7PfVAbY+PJX4jIsIbc=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/canvasblocker/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/canvasblocker/latest.xpi"
+      }
+    },
+    "ffext-jid1-MnnxcxisBPnSXQ@jetpack": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-rxAFjh7be2JbCdtUyBlReJ4EUTjwgcDF6dcf19WqI4E=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi"
+      }
+    },
+    "ffext-tridactyl.vim@cmcaine.co.uk": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-N3wxCjjn1UyBst6G6J3LsqXeSa6OMt7JQMlMPPJEv1A=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/tridactyl-vim/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/tridactyl-vim/latest.xpi"
+      }
+    },
+    "ffext-uBlock0@raymondhill.net": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-vGQYDXvG1eSBmsFivm/ef0ktVNRXXurG5tcwIePJNc0=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+      }
+    },
+    "ffext-{74145f27-f039-47ce-a470-a662b129930a}": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-rvOTIHqcKXHdi9/fn3ixfQCax1fBtzWQK/kvdX6HYjQ=",
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/clearurls/latest.xpi"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://addons.mozilla.org/firefox/downloads/latest/clearurls/latest.xpi"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -106,27 +202,6 @@
       }
     },
     "flake-parts": {
-      "inputs": {
-        "nixpkgs-lib": [
-          "nixcraft",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1765835352,
-        "narHash": "sha256-XswHlK/Qtjasvhd1nOa1e8MgZ8GS//jBoTqWtrS1Giw=",
-        "owner": "hercules-ci",
-        "repo": "flake-parts",
-        "rev": "a34fae9c08a15ad73f295041fec82323541400a9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "hercules-ci",
-        "repo": "flake-parts",
-        "type": "github"
-      }
-    },
-    "flake-parts_2": {
       "inputs": {
         "nixpkgs-lib": [
           "nixvim",
@@ -147,7 +222,7 @@
         "type": "github"
       }
     },
-    "flake-parts_3": {
+    "flake-parts_2": {
       "inputs": {
         "nixpkgs-lib": [
           "stylix",
@@ -282,21 +357,6 @@
         "type": "github"
       }
     },
-    "import-tree": {
-      "locked": {
-        "lastModified": 1788467110,
-        "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
-        "owner": "denful",
-        "repo": "import-tree",
-        "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
-        "type": "github"
-      },
-      "original": {
-        "owner": "denful",
-        "repo": "import-tree",
-        "type": "github"
-      }
-    },
     "nix-darwin": {
       "inputs": {
         "nixpkgs": [
@@ -390,29 +450,6 @@
       "original": {
         "owner": "4evy",
         "repo": "nixcord",
-        "type": "github"
-      }
-    },
-    "nixcraft": {
-      "inputs": {
-        "flake-parts": "flake-parts",
-        "import-tree": "import-tree",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "sources": "sources"
-      },
-      "locked": {
-        "lastModified": 1794555463,
-        "narHash": "sha256-2vnyL8nDIDXBAsphOp4OdwrpgmrupW541srH9uiMCuY=",
-        "owner": "loystonpais",
-        "repo": "nixcraft",
-        "rev": "d2b5793f2308cc6355f95556f5b8802c89775c4d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "loystonpais",
-        "repo": "nixcraft",
         "type": "github"
       }
     },
@@ -519,22 +556,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-unstable": {
-      "locked": {
-        "lastModified": 1794386569,
-        "narHash": "sha256-x9sADJvoVG0L6RejZB+/BB4YiGZFBZrfTlhF4uBq1tQ=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "d4f25a3e562008648d45bcf2d70bcc7422cad84e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1794386569,
@@ -582,7 +603,7 @@
     },
     "nixvim": {
       "inputs": {
-        "flake-parts": "flake-parts_2",
+        "flake-parts": "flake-parts",
         "nixpkgs": "nixpkgs_3",
         "systems": "systems"
       },
@@ -700,13 +721,19 @@
     "root": {
       "inputs": {
         "emacs-overlay": "emacs-overlay",
+        "ffext-78272b6fa58f4a1abaac99321d503a20@proton.me": "ffext-78272b6fa58f4a1abaac99321d503a20@proton.me",
+        "ffext-90f8e9e4-6972-44bd-bb63-1f4fb47f7790": "ffext-90f8e9e4-6972-44bd-bb63-1f4fb47f7790",
+        "ffext-@testpilot-containers": "ffext-@testpilot-containers",
+        "ffext-CanvasBlocker@kkapsner.de": "ffext-CanvasBlocker@kkapsner.de",
+        "ffext-jid1-MnnxcxisBPnSXQ@jetpack": "ffext-jid1-MnnxcxisBPnSXQ@jetpack",
+        "ffext-tridactyl.vim@cmcaine.co.uk": "ffext-tridactyl.vim@cmcaine.co.uk",
+        "ffext-uBlock0@raymondhill.net": "ffext-uBlock0@raymondhill.net",
+        "ffext-{74145f27-f039-47ce-a470-a662b129930a}": "ffext-{74145f27-f039-47ce-a470-a662b129930a}",
         "home-manager": "home-manager",
         "nix-on-droid": "nix-on-droid",
         "nixcord": "nixcord",
-        "nixcraft": "nixcraft",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-brave": "nixpkgs-brave",
-        "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvim": "nixvim",
         "noctalia": "noctalia",
         "sops-nix": "sops-nix",
@@ -750,23 +777,6 @@
         "type": "github"
       }
     },
-    "sources": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794542785,
-        "narHash": "sha256-pDKjethVr1scNVcbH44SlJH7TN6IbHhzMvGcMWULcN8=",
-        "owner": "loystonpais",
-        "repo": "minecraft-sources",
-        "rev": "2657116bb668a926b510edd46372e5820d988216",
-        "type": "github"
-      },
-      "original": {
-        "owner": "loystonpais",
-        "ref": "nixcraft",
-        "repo": "minecraft-sources",
-        "type": "github"
-      }
-    },
     "stylix": {
       "inputs": {
         "base16": "base16",
@@ -774,7 +784,7 @@
         "base16-helix": "base16-helix",
         "base16-vim": "base16-vim",
         "firefox-gnome-theme": "firefox-gnome-theme",
-        "flake-parts": "flake-parts_3",
+        "flake-parts": "flake-parts_2",
         "gnome-shell": "gnome-shell",
         "nixpkgs": [
           "nixpkgs"

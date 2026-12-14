@@ -1,6 +1,12 @@
-{ pkgs, ... }: {
+{
+  pkgs,
+  lib,
+  hostname ? "",
+  ...
+}: {
   home.packages = with pkgs; [
-    acpi
+    # acpi powers the battery segment; only meaningful on battery hosts.
+    (lib.mkIf (hostname == "laptop") acpi)
     fzf
   ];
 
@@ -14,9 +20,7 @@
     plugins = with pkgs.tmuxPlugins; [ tmux-fzf ];
 
     extraConfig = ''
-      # tmux-fzf: replace default ? (list-keys) with fuzzy keybinding search
-      #unbind ?
-      #unbind F
+      # tmux-fzf: fuzzy search on ?, ordered with panes/clipboard/process.
       set-environment -g TMUX_FZF_LAUNCH_KEY "?"
       set-environment -g TMUX_FZF_ORDER "session|window|pane|keybinding|command|clipboard|process"
       set -g default-terminal "tmux-256color"
@@ -25,11 +29,12 @@
       set -g allow-passthrough on
 
       # zsh.nix groups each terminal into its own session (no mirroring).
-      # Reap a terminal's session when its client goes away. Formats only
-      # expand in run-shell args inside hooks, so the kill goes through a
-      # nested tmux client (run-shell children inherit $TMUX). Unconditional:
-      # the "main" anchor is never attached to directly.
-      set-hook -g client-detached 'run-shell "tmux kill-session -t =#{session_name}"'
+      # When a terminal's client goes away, reap only its grouped main-* session
+      # — never the shared "main" anchor (which is never attached to directly)
+      # and never standalone/SSH sessions. Formats only expand in run-shell args
+      # inside hooks, so the kill goes through a nested tmux client
+      # (run-shell children inherit $TMUX).
+      set-hook -g client-detached 'run-shell "case \"#{session_name}\" in main-*) tmux kill-session -t =#{session_name} ;; esac"'
 
       set -g status-interval 30
       set -g status-left-length 30
@@ -40,7 +45,13 @@
 
       set -g status-left "#[fg=black,bg=green] #S "
 
-      set -g status-right "#[fg=green]Bat: #(acpi -b 2>/dev/null | cut -d, -f2 | tr -d ' ') %H:%M"
+      ${if hostname == "laptop" then ''
+        # Battery % + clock; the segment polls `acpi`.
+        set -g status-right "#[fg=green]Bat: #(acpi -b 2>/dev/null | cut -d, -f2 | tr -d ' ') %H:%M"
+      '' else ''
+        # Generic hosts: plain clock, no acpi polling.
+        set -g status-right "%H:%M"
+      ''}
 
       set -g window-status-current-style fg=black,bg=green
       set -g window-status-style fg=green,bg=black

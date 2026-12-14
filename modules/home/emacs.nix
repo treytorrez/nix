@@ -6,7 +6,7 @@
 #   emacs-overlay.url = "github:nix-community/emacs-overlay";
 #   nixpkgs.overlays = [ inputs.emacs-overlay.overlays.default ];
 
-{ pkgs, inputs, config, lib, ... }:
+{ pkgs, config, ... }:
 {
   programs.emacs = {
     enable  = true;
@@ -167,7 +167,7 @@
       (define-key my/find-map (kbd "s") #'save-buffer)
 
       ;; ── Buffer (SPC b) ───────────────────────────────────────────
-      (define-key my/buffer-map (kbd "d") #'kill-this-buffer)
+      (define-key my/buffer-map (kbd "d") #'kill-current-buffer)
       (define-key my/buffer-map (kbd "n") #'next-buffer)
       (define-key my/buffer-map (kbd "p") #'previous-buffer)
 

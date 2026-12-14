@@ -1,16 +1,11 @@
 # packages/git-autocommit.nix
 { pkgs }:
 
-let
-  # Capture the current date/time as a string at build time
-  buildDate = builtins.unsafeDiscardStringContext (builtins.readFile (
-    pkgs.runCommand "build-date" { } ''
-      date +'%Y-%m-%d %H:%M:%S' > "$out"
-    ''
-  ));
-in
 pkgs.writeShellApplication {
   name = "update";
+  # git and coreutils come from this wrapper's PATH; sudo (from
+  # /run/wrappers/bin/sudo for setuid), nixos-rebuild, and llm are expected
+  # to be on the ambient system PATH.
   runtimeInputs = [ pkgs.git pkgs.coreutils ];
   text = ''
     set -euo pipefail
@@ -21,7 +16,7 @@ pkgs.writeShellApplication {
       exit 1
     fi
 
-    HOST="$(hostname)"
+    HOST="$(uname -n)"
     echo "Building configuration for $HOST"
 
     # Must be inside the NixOS config repository
@@ -42,7 +37,9 @@ pkgs.writeShellApplication {
       echo "Rebuild successful."
       # Commit only when there are actually staged changes
       if ! git diff --cached --quiet; then
-        COMMIT_MSG=$(git diff --cached | llm -s "Write a concise one-line git commit message (under 72 chars, no markdown, no quotes) summarizing these staged changes:" 2>/dev/null || echo "Successful build on $HOST - $(date '+%Y-%m-%d %H:%M:%S')")
+        # Cap the diff so huge refactors don't blow up llm's context or cost.
+        # TODO: move commit message generation to an async local model on server.
+        COMMIT_MSG=$(git diff --cached | head -c 32000 | llm -s "Write a concise one-line git commit message (under 72 chars, no markdown, no quotes) summarizing these staged changes:" 2>/dev/null || echo "Successful build on $HOST - $(date '+%Y-%m-%d %H:%M:%S')")
         echo "$COMMIT_MSG" | git commit -F -
         echo "Changes committed."
       else

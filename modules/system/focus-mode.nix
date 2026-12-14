@@ -46,7 +46,7 @@ let
         fi
         ;;
       *)
-        echo "Usage: focus [start|stop|toggle|status]"
+        echo "Usage: focus [on|off|toggle|status]"
         exit 1
         ;;
     esac
@@ -83,6 +83,9 @@ let
 
   # Runs before focus-block-web so DNS is already pointed at unbound
   # before the blocklist is applied.
+  #
+  # Note: only IPv4 DNS is intercepted and rewritten here; IPv6 DNS is not yet
+  # handled, so a v6-only or v6-preferred network won't be blocked/redirected.
   #
   # Unlike the old version, unbound is configured as a FORWARDER to the
   # network's own DHCP resolvers (captured before we overwrite the profile).
@@ -260,7 +263,7 @@ in {
   config = lib.mkIf cfg.enable {
 
     # App wrappers + CLI + desktop file
-    environment.systemPackages = wrappers ++ [ focusCli focusDesktop pkgs.libnotify ];
+    environment.systemPackages = wrappers ++ [ focusCli focusDesktop ];
 
     # -------- DNS design --------
     # Normal DNS belongs to NetworkManager: each network's DHCP resolvers are

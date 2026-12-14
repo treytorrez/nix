@@ -1,8 +1,9 @@
-{ config, pkgs, lib, ... }:
-{
+{ lib, ... }: {
+  # Default LLM backend: DeepSeek on OpenRouter.
   home.file.".config/io.datasette.llm/default_model.txt".text = "openrouter/deepseek/deepseek-v4-flash";
 
-  home.activation.create-llm-keys = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  # Write the OpenRouter key into llm's keyring when the secret exists.
+  home.activation.create-llm-keys = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     KEY_FILE="/run/secrets/openrouter-key"
     TARGET="$HOME/.config/io.datasette.llm/keys.json"
     if [ -f "$KEY_FILE" ]; then

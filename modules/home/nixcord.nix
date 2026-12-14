@@ -1,13 +1,12 @@
 { ... }:
+# NixCord — Discord client (with embedded Vencord) via the nixcord flake.
 {
   programs.nixcord = {
     enable = true;
     legcord = {
       enable = true;
-
-      # Optionally bundle Vencord or Equicord (also installs userPlugins)
+      # Vencord bundles userPlugins; Equicord is left disabled.
       vencord.enable = true;
-      # equicord.enable = true;
 
       settings = {
         channel = "stable";
