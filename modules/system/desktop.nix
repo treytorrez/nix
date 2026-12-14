@@ -2,7 +2,7 @@
 # Desktop: SDDM + Hyprland (via UWSM) + auto-unlocking GNOME keyring. Power
 # management / firmware (tlp, upower, fwupd) live in the laptop profile.
 # =============================================================================
-{ ... }:
+{ lib, ... }:
 {
   services.gnome.gnome-keyring.enable = true;
 
@@ -23,7 +23,7 @@
 
   services.displayManager.sddm = {
     enable = true;
-    wayland.enable = true;
+    wayland.enable = lib.mkDefault true;
   };
 
   environment.sessionVariables.NIXOS_OZONE_WL = "1";

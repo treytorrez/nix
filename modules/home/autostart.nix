@@ -35,18 +35,23 @@ systemd.user.services = {
     };
   };
 
-  # Foot terminal client — open one on login, NO restart on crash.
-  # One-shot: starts once with the graphical session and stays open.
+  # Foot terminal client — open one on login, NO restart after closing.
   # Runs `footclient` so it attaches to the `foot --server` daemon started by
-  # programs.foot.server.enable (which owns the `foot` service name).
+  # programs.foot.server.enable (which owns the `foot` service name). Wait for
+  # `foot.service` + socket readiness so it doesn't race the server on login.
   foot-client = {
     Unit = {
       Description = "Foot terminal client";
-      After = [ "graphical-session.target" ];
+      After = [
+        "graphical-session.target"
+        "foot.service"
+      ];
+      Wants = [ "foot.service" ];
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
       Type = "simple";
+      ExecStartPre = "${pkgs.coreutils}/bin/sleep 0.5";
       ExecStart = "${pkgs.foot}/bin/footclient";
       # No Restart = intentionally left unset (defaults to "no").
     };

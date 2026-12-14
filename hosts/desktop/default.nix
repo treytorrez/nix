@@ -40,9 +40,15 @@
   nix.optimise.dates = [ "monthly" ];
   nix.gc.options = "--delete-older-than 7d";
 
-  # --- Theming -----------------------------------------------------------------
+  # --- Theming & Display Manager -----------------------------------------------
   # iMac has a non-retina 2560x1440 panel (not 2560x1600 like the laptop).
   custom.stylix.wallpaperSize = "2560x1440";
+
+  # Weston 16 (used by SDDM's Wayland greeter) requires DRM atomic modesetting,
+  # which nouveau disables by default on Kepler GPUs. Use SDDM's X11 greeter
+  # instead; it still launches Wayland/Hyprland sessions normally.
+  services.xserver.enable = true;
+  services.displayManager.sddm.wayland.enable = false;
 
   # --- Broadcom wl wifi ---------------------------------------------------------
   # Uses boot.nix's default linuxPackages_latest (7.3+, supersedes the old
