@@ -27,20 +27,22 @@ let
     ]
     ++ map (name: "--set-default ${name} '${cfg.extraEnv.${name}}'") (builtins.attrNames cfg.extraEnv);
 
-  llama-cpp-wrapped = pkgs.symlinkJoin {
-    name = "llama-cpp-wrapped-${cfg.package.version}";
-    paths = [ cfg.package ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      for f in $out/bin/*; do
-        if [ -x "$f" ] && [[ "$f" != *.so* ]]; then
-          ${lib.optionalString (wrapFlags != [ ]) ''
-            wrapProgram "$f" ${lib.concatStringsSep " " wrapFlags}
-          ''}
-        fi
-      done
-    '';
-  };
+  llama-cpp-wrapped =
+    if wrapFlags == [ ] then
+      cfg.package
+    else
+      pkgs.symlinkJoin {
+        name = "llama-cpp-wrapped-${cfg.package.version}";
+        paths = [ cfg.package ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          for f in $out/bin/*; do
+            if [ -x "$f" ] && [[ "$f" != *.so* ]]; then
+              wrapProgram "$f" ${lib.concatStringsSep " " wrapFlags}
+            fi
+          done
+        '';
+      };
 
   execStart = lib.concatStringsSep " " (
     [
