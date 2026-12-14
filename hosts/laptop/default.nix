@@ -71,11 +71,5 @@
     extraEnv.HIP_VISIBLE_DEVICES = "0";
   };
 
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than +10";
-  };
-
   system.stateVersion = "26.05";
 }

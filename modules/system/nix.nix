@@ -14,10 +14,12 @@
   };
 
   # ---- Weekly store GC (defaults; hosts/profiles may override retention) ----
+  # Note: `nix-collect-garbage --delete-older-than` takes a day duration (e.g.
+  # `14d`), not `+N` generation counts (`+N` fails nix-gc.service).
   nix.gc = {
     automatic = lib.mkDefault true;
     dates = lib.mkDefault "weekly";
-    options = lib.mkDefault "--delete-older-than +10";
+    options = lib.mkDefault "--delete-older-than 14d";
   };
 
   # ---- Weekly store dedup, defaults to on -----------------------------------

@@ -57,6 +57,12 @@ in
       autoEnable = true;
       polarity = "dark";
 
+      # nixpkgs tracks nixos-unstable 27.05 but the pinned Stylix flake defaults
+      # to releasing for 26.11, so the version-mismatch check always fires. The
+      # pinned Stylix is known-good, so silence the warning (this also propagates
+      # to the auto-imported home-manager stylix module via copyModules).
+      enableReleaseChecks = false;
+
       cursor = {
         package = pkgs.openzone-cursors;
         name = "OpenZone_White";

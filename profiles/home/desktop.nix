@@ -21,6 +21,12 @@
   ];
 
   fonts.fontconfig.enable = true;
+
+  # This desktop uses Hyprland, not River. Disable Stylix's River target so it
+  # stops setting the deprecated `wayland.windowManager.river.settings` option,
+  # which triggers a home-manager deprecation warning at eval time.
+  stylix.targets.river.enable = false;
+
   home.packages = [
     pkgs.caladea
     pkgs.carlito

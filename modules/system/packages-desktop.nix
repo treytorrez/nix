@@ -20,11 +20,11 @@
     mupdf
     cmus
 
-    # Electron 45 dropped the Buffer global from sandboxed preload scripts, but
-    # r2modman's preload uses Buffer.from() when caching downloads, which makes
-    # every download fail with "Buffer is not defined". Upstream pins Electron
-    # 38; 44 still provides Buffer in sandboxed preloads.
-    (r2modman.override { electron = electron_44; })
+    # r2modman builds against electron_44 (which still provides the Buffer
+    # global in sandboxed preloads; newer Electron dropped it, breaking
+    # r2modman's download cache). Upstream now pins electron_44 itself, so no
+    # override is needed.
+    r2modman
 
     # --- AUDIO (pulseaudio pulled in for `pactl`) ---------------------------
     pulseaudio

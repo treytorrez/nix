@@ -126,11 +126,5 @@ in
     extraArgs = [ "--models-max" "1" "--sleep-idle-seconds" "300" ];
   };
 
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than +10";
-  };
-
   system.stateVersion = "26.05";
 }

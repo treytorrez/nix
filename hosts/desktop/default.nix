@@ -38,11 +38,7 @@
   documentation.man.cache.enable = false;
 
   nix.optimise.dates = [ "monthly" ];
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than +3";
-  };
+  nix.gc.options = "--delete-older-than 7d";
 
   # --- Theming -----------------------------------------------------------------
   # iMac has a non-retina 2560x1440 panel (not 2560x1600 like the laptop).
