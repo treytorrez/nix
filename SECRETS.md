@@ -19,7 +19,7 @@ All secrets live in `secrets/*.yaml`, age-encrypted per `.sops.yaml` (keys: `tre
 |---|---|---|
 | `user-password-hash` | `/run/secrets/user-password-hash` (before users exist, `neededForUsers`) | `users.users.treyt.hashedPasswordFile` — fresh installs boot with your existing login/sudo password. `mutableUsers` stays `true` so a root console can still reset it if sops fails |
 | `tailscale-key` | `/run/secrets/tailscale-key` | `services.tailscale.authKeyFile` — `tailscaled-autoconnect` only calls `tailscale up --auth-key` when in `NeedsLogin`/`NeedsMachineAuth`, so a **reusable** key works across reboots |
-| `openrouter-key` | `/run/secrets/openrouter-key` (owned `treyt`) | `modules/home/llm.nix` writes it to `~/.config/io.datasette.llm/keys.json`; `modules/home/zed-editor.nix` wraps Zed to export it as `OPENROUTER_API_KEY` |
+| `openrouter-key` | `/run/secrets/openrouter-key` (owned `treyt`) | `modules/home/llm.nix` writes it to `~/.config/io.datasette.llm/keys.json`; `modules/home/zed-editor.nix` wraps Zed to export it as `OPENROUTER_API_KEY`; `modules/system/opencode.nix` reads it from `/etc/opencode/opencode.json` via `{file:/run/secrets/openrouter-key}` |
 | `wifi-env` | `/run/secrets/wifi-env` (root) | env file for `networking.networkmanager.ensureProfiles` — profiles `home`/`school`/`work` reference `$HOME_SSID`/`$HOME_PSK`, etc. |
 | `PORKBUN_API_KEY` + `PORKBUN_SECRET_API_KEY` | merged into `sops.templates."porkbun-acme-env"` (root) | env file set as `security.acme.certs."home.trey.computer".environmentFile` — the ACME client's `acme-newcert` systemd unit uses it for the Porkbun DNS-01 challenge |
 

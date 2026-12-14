@@ -46,7 +46,7 @@ zsh tests/tmux-grouping.zsh
   - `cli.nix` — zsh/starship/git/tmux/direnv + `nr` (safe on headless hosts)
   - `dev.nix` — Nixvim, `llm`, `pi-coding-agent` + LSPs/formatters
   - `desktop.nix` — Hyprland, Noctalia, Mako, Foot, Mew, LibreWolf, Nixcord, Emacs, Zed, Voxtype, fonts
-- `modules/system/` — NixOS modules (boot, desktop, `llama-server.nix` for local GGUF router in `/var/lib/models`, `actual.nix` for the Actual Budget server, `nginx.nix` for the reverse proxy + `*.home.trey.computer` ACME cert, `stylix.nix`, etc.)
+- `modules/system/` — NixOS modules (boot, desktop, `llama-server.nix` for local GGUF router in `/var/lib/models`, `actual.nix` for the Actual Budget server, `nginx.nix` for the reverse proxy + `*.home.trey.computer` ACME cert, `opencode.nix` for declarative OpenCode V2 config + dynamic llama.cpp model discovery in `/etc/opencode`, `stylix.nix`, etc.)
 - `modules/home/` — individual Home Manager modules (Hyprland, Noctalia, Mako, Foot, Zsh, Tmux, Nixvim, Emacs, Zed, LibreWolf, `pi-coding-agent`, `llm`)
 - `archive/` — old/retired modules kept for reference
 - `packages/` — custom derivations

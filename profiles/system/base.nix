@@ -12,6 +12,7 @@
     ../../modules/system/users.nix
     ../../modules/system/secrets.nix
     ../../modules/system/tailscale.nix
+    ../../modules/system/opencode.nix
 
     # --- Packages -------------------------------------------------------------
     ../../modules/system/packages-cli.nix

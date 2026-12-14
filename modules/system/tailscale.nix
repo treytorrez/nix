@@ -11,4 +11,13 @@
     authKeyFile = config.sops.secrets."tailscale-key".path;
     openFirewall = true;
   };
+
+  # Local resolution for Tailscale-only *.home.trey.computer vhosts hosted on
+  # `server`. Keeps them reachable even when a VPN (e.g. Proton VPN) or hotel
+  # router DNS strips 100.64.0.0/10 answers via DNS rebinding protection.
+  networking.hosts."100.111.156.76" = [
+    "actual.home.trey.computer"
+    "search.home.trey.computer"
+    "llm.home.trey.computer"
+  ];
 }
