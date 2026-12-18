@@ -49,6 +49,8 @@ let
   # sops secret at runtime via {file:...}.
   opencodeJson = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
+    # OpenRouter's "DeepSeek Flash Latest" alias is ~deepseek/deepseek-flash-latest.
+    model = "openrouter/~deepseek/deepseek-flash-latest";
     providers.openrouter = {
       settings.apiKey = "{file:/run/secrets/openrouter-key}";
     };

@@ -152,5 +152,7 @@ Two traps that cost time:
    them; the wrapper only sets them on the laptop. Models in `~/.cache/llama.cpp`
    still show up (currently one stray Qwen3.5-4B) but a 4B at `-ngl 99` is harmless.
 
-Adding a model later means adding a preset section — which is exactly what the
-pending Nix model declaration will generate.
+Each host declares its presets in Nix via `custom.llamaServer.models`; the
+module renders them to a store-resident `--models-preset` INI file. Adding a
+model or context variant means adding an attrset entry in that host's
+`default.nix` (and dropping the GGUF in `/var/lib/models`).

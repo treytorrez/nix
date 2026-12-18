@@ -1,10 +1,9 @@
 # llama.cpp OpenAI-compatible router server.
 #
-# TODO: per-machine, per-model preset setup. Every host should declare a
-# `--models-preset` INI file (one per host, via `custom.llamaServer.modelsPreset`)
-# so the router only advertises models that fit that machine's VRAM/RAM. Models
-# that don't fit should be tagged `UNTUNED` so tools skip them. Today the flags
-# are a fixed per-server set; the preset plumbing exists but no host defines one.
+# Per-machine model presets are declared in Nix via `custom.llamaServer.models`
+# and rendered to the `--models-preset` INI file, so the router only advertises
+# models that fit that machine's VRAM/RAM. The legacy `modelsPreset` option can
+# still point at a hand-written INI file.
 #
 # Shared model store: /var/lib/models is the source of truth used by the router
 # and by HF tools (HF_HOME/HF_HUB_CACHE live under it). Writable by the `models`
@@ -13,11 +12,44 @@
 let
   cfg = config.custom.llamaServer;
 
+  renderPresetValue =
+    value:
+    if builtins.isBool value then
+      (if value then "on" else "off")
+    else
+      toString value;
+
+  # Render `custom.llamaServer.models` to llama.cpp's router preset INI format.
+  # Keys are model aliases shown to clients; the special `"*"` key renders as
+  # the shared `[*]` defaults block.
+  generatedPreset = pkgs.writeText "llama-server-models.ini" (
+    lib.concatStringsSep "\n" (
+      [
+        "version = 1"
+        ""
+      ]
+      ++ lib.concatLists (
+        lib.mapAttrsToList (
+          name: fields:
+          [ "[${name}]" ]
+          ++ lib.mapAttrsToList (key: value: "${key} = ${renderPresetValue value}") fields
+          ++ [ "" ]
+        ) cfg.models
+      )
+    )
+  );
+
+  presetFile =
+    if cfg.models != { } then
+      generatedPreset
+    else
+      cfg.modelsPreset;
+
   # Wire each binary in the package to per-host GPU overrides (e.g.
   # HIP_VISIBLE_DEVICES=0 on laptop). Only inject LLAMA_ARG_MODELS_DIR / HF_*
-  # defaults when scanning a directory; when modelsPreset is set, those env vars
+  # defaults when scanning a directory; when presets are used, those env vars
   # would expose raw unflagged GGUFs alongside curated presets.
-  usePreset = cfg.modelsPreset != null;
+  usePreset = presetFile != null;
 
   wrapFlags =
     lib.optionals (!usePreset) [
@@ -50,7 +82,7 @@ let
       "--host ${cfg.host}"
       "--port ${toString cfg.port}"
     ]
-    ++ (if usePreset then [ "--models-preset ${toString cfg.modelsPreset}" ] else [ "--models-dir ${cfg.modelsDir}" ])
+    ++ (if usePreset then [ "--models-preset ${toString presetFile}" ] else [ "--models-dir ${cfg.modelsDir}" ])
     ++ cfg.extraArgs
   );
 in
@@ -92,6 +124,29 @@ in
       default = null;
       description = "Per-machine --models-preset INI file; appended to ExecStart when non-null.";
     };
+    models = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.attrsOf (
+          lib.types.oneOf [
+            lib.types.str
+            lib.types.int
+            lib.types.bool
+          ]
+        )
+      );
+      default = { };
+      example = lib.literalExpression ''
+        {
+          "*" = { ngl = 99; ctk = "q8_0"; ctv = "q8_0"; };
+          "Qwen3.6-35B-32k" = {
+            model = "/var/lib/models/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf";
+            c = 32768;
+            ncmoe = 32;
+          };
+        }
+      '';
+      description = "Declarative llama-server router model presets; rendered to a --models-preset INI file. The special \"*\" key becomes the shared [*] defaults.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -112,8 +167,8 @@ in
     } // cfg.extraEnv);
 
     # Runs in router mode (~18MB RAM idle): loads on demand, unloads after idle,
-    # serves OpenAI-compatible API. When modelsPreset is set, unset discovery
-    # env vars so only curated presets (with VRAM-safe flags) are exposed.
+    # serves OpenAI-compatible API. When a preset is used, unset discovery env
+    # vars so only curated presets (with VRAM-safe flags) are exposed.
     systemd.user.services.llama-server = lib.mkIf (cfg.mode == "user") {
       description = "llama.cpp OpenAI-compatible router server";
       after = [ "network.target" ];

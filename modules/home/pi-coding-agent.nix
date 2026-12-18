@@ -10,7 +10,7 @@
     extraPackages = [ pkgs.nodejs ];
     settings = {
       defaultProvider = "openrouter";
-      defaultModel = "deepseek/deepseek-flash-latest";
+      defaultModel = "~deepseek/deepseek-flash-latest";
       defaultThinkingLevel = "low";
       packages = [
         "npm:pi-btw"
