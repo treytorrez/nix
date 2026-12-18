@@ -181,6 +181,12 @@ in
         }
         {
           _args = [
+            "${mod} + CTRL + SPACE"
+            (lib.generators.mkLuaInline ''hl.dsp.window.pin({ action = "toggle" })'')
+          ];
+        }
+        {
+          _args = [
             "${mod} + SHIFT + Q"
             (lib.generators.mkLuaInline "hl.dsp.window.close()")
           ];
@@ -492,6 +498,7 @@ in
       };
     };
 
-    plugins = [];
+    plugins = [ ];
   };
 }
+
